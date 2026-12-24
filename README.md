@@ -1,24 +1,93 @@
 # Are We a Match?
 
-Next.js, TypeScript, Tailwind and PostgreSQL. Use Node 24 and npm ci.
+Create a compatibility quiz, share one link with multiple people, and see who matches your preferences. Guests can answer without an account. Those who meet your match score can choose to leave a social handle, email address, or phone number and a message.
 
-## Try it locally
+The creator app is for adults 18 and older. Participants confirm their own age. Scores describe how often answers agree and are intended for fun.
 
-Run `LOCAL_DEMO=1 npm run dev -- -H 127.0.0.1 -p 3010` without DATABASE_URL.
-Open http://127.0.0.1:3010 and create a profile. Share the quiz URL with a separate browser context on this computer. The demo uses PGlite in .local-db and a random browser token instead of Supabase Auth. Clearing site data or resetting demo access loses access. Only use synthetic data and never expose demo mode publicly.
+## How it works
 
-Run `npm test` and `node test.cjs` with this server running and Chromium at /usr/bin/chromium. The former exercises the creator and guest flows. The latter checks the original two-person quiz at /classic.html. Run `npm run build` to check the production bundle.
+1. **Create a profile.** Choose a display name, bio, and avatar. Guests see these when they open your quiz.
+2. **Build a quiz.** Start with ten questions about topics like travel, communication, and relationships, or write your own. Each quiz can have 1–50 questions with three distinct choices each. Pick your preferred answer and give each question a weight of 1, 2, or 3.
+3. **Set the match threshold.** Choose 1–100%. The default is 70%. Publish the quiz and copy its link. You can edit, pause, reopen, or delete it later.
+4. **Collect responses.** Guests enter a nickname and agree to share their answers and score with you. The server calculates the result. Only guests who match can submit contact details, and sharing requires separate consent.
+5. **Review the dashboard.** Compare each guest’s answers with yours, filter by quiz or match status, find responses with contact details, and sort by date or score. The dashboard refreshes every 15 seconds while open.
 
-## Hosted setup
+### How scoring works
 
-1. In a fresh Supabase project apply the SQL in supabase/migrations in order. Public schema tables have RLS enabled with no browser policies. The Next API verifies creator JWTs via Supabase Auth and scopes SQL to that creator. Use a server-only database connection with table owner privileges. Never expose the connection string to browsers.
-2. In Supabase Auth set Site URL and allowed redirects to the app origin. Enable email magic links and configure Google OAuth. Profile photos use the public avatars bucket. Only upload photos intended to be public.
-3. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY before building. Set DATABASE_URL to the private Supabase pooler PostgreSQL URI with verified TLS. Use a trusted CA via NODE_EXTRA_CA_CERTS if needed. Use .env.local for development or hosting secrets in production. Leave LOCAL_DEMO unset.
-4. Run npm run build and npm start or import the Next.js project into Vercel. Verify email, Google, uploads, creator isolation, guest submission and deletion with test accounts before inviting users.
+The server divides the weight of matching answers by the total question weight, multiplies by 100, and rounds to the nearest whole percent. A score equal to the threshold counts as a match.
 
-## Privacy and operations
+For example, if three questions have weights **3, 2, and 1** and a guest agrees on the first and third, they earn 4 of 6 points. Their score is **67%**, below the default 70% threshold.
 
-- Anyone with a live link can answer. Counts measure submissions, not verified individuals. Open counts include revisits. Weighted similarity rounds to the nearest percent before threshold comparison. Changes affect new responses only. Quiz deletion cascades to responses.
-- The creator sees submitted answers. Only matches can opt into contact sharing. A random local receipt allows withdrawal in the same browser. Keep site data until withdrawal. This cannot erase copies a creator made. Age is self-attested. Guest responses persist until removed. Reports go to the reports table for manual review.
-- Dashboard updates poll every 15 seconds while open. For public launch add shared rate limiting, moderation workflows, retention rules, abuse monitoring, and pagination. Repeated submissions can reveal preferences through score comparisons. Do not use sensitive questions.
-- Classic links expose both answer sets after completion and expire after seven days. Existing SQLite data stays separate. To run only the legacy SQLite app use node server.js on port 3000. No old data is automatically transferred.
+### What the dashboard counts
+
+| Metric | Meaning |
+| --- | --- |
+| Opens | Times the app loaded a live quiz invitation, including repeat opens |
+| Total | Saved submissions for the selected quiz or all quizzes |
+| Matched / Didn’t match | Submissions at or above the threshold / below it |
+| Match rate | Matched submissions divided by total submissions, rounded to a whole percent |
+| Contacts | Submissions with voluntarily shared contact details |
+
+One person can submit more than once. Each response keeps a snapshot of the quiz, so edits leave earlier answers and scores intact. Deleting a response removes it from the totals.
+
+## Run the local demo
+
+Use Node.js 24 and npm. From the repository root, leave `DATABASE_URL` unset and run the following in a POSIX shell.
+
+```sh
+npm ci
+LOCAL_DEMO=1 npm run dev -- -H 127.0.0.1 -p 3010
+```
+
+Open [the local app](http://127.0.0.1:3010), create a profile, and publish a quiz. Open the copied link in a private window on the same computer to try the guest experience. Return to the creator window to check the response.
+
+**Keep demo mode local and use sample data.** It stores PostgreSQL data in `.local-db/` using PGlite and identifies the creator with a random browser token. Clearing site data or resetting demo access loses access to that profile. Demo data does not automatically transfer to Supabase.
+
+### Tests and build
+
+Run the browser tests in another terminal with the demo running on port 3010. Both use Playwright and expect Chromium at `/usr/bin/chromium`.
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Creator setup, mobile guest submissions, threshold behavior, contact restrictions, creator isolation, withdrawal, and pausing |
+| `node test.cjs` | Both participants see a 70% result in the classic quiz |
+| `npm run build` | TypeScript checks and the Next.js production build |
+
+## Configure Supabase
+
+The app uses Next.js, React, TypeScript, and Tailwind CSS. Hosted mode uses Supabase Auth, PostgreSQL, and Storage. It requires a server runtime for scoring and protected dashboard queries.
+
+1. Apply [001_social.sql](supabase/migrations/001_social.sql) followed by [002_storage.sql](supabase/migrations/002_storage.sql) in a fresh Supabase project.
+2. In Supabase Auth, configure the site URL and allowed redirects for your app origin. Enable email magic links and configure Google OAuth.
+3. Leave `LOCAL_DEMO` unset. Set the variables below in `.env.local` for development or in your hosting provider’s environment settings. Never commit credentials.
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL, available to the browser at build time |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser-safe publishable key, required at build time |
+| `DATABASE_URL` | Server-only PostgreSQL pooler URI with verified TLS and table-owner access |
+
+4. If your database certificate requires a custom trusted CA, set `NODE_EXTRA_CA_CERTS` to its certificate file. Run `npm run build` followed by `npm start`, or deploy the Next.js app on Vercel.
+5. Before inviting users, test email and Google sign-in, photo uploads, creator isolation, guest submissions, and deletion against the hosted project. The local demo bypasses hosted authentication and storage.
+
+## Data and privacy
+
+The [API](pages/api/social.ts) verifies creator access tokens through Supabase Auth and checks quiz ownership. The application tables have row-level security enabled with no direct browser policies.
+
+| Data | Visibility and retention |
+| --- | --- |
+| `profiles` | Guests see the creator’s display name, bio, and avatar. Uploaded photos use the public `avatars` bucket. |
+| `quizzes` | Live links show questions and choices. The server keeps preferred answers and weights out of the invitation. Repeated attempts can still reveal preferences through score comparisons. |
+| `responses` | Creators see nicknames, answers, scores, and any shared contact details. Responses persist until withdrawn, removed by the creator, or deleted with the quiz. |
+| `reports` | Guest reports are stored for manual review. |
+| `classic` | Anyone with a completed classic link can see both answer sets. Links expire after seven days. |
+
+**To withdraw a response**, reopen the quiz link in the same browser and select **Delete my response**. The browser stores a receipt needed for deletion. Clearing site data removes that receipt. Withdrawal cannot erase copies the creator already saved.
+
+Before a public launch, define retention and moderation procedures, add shared rate limiting and abuse monitoring, and paginate large dashboards. Avoid collecting sensitive information in quiz questions.
+
+## Classic two-person quiz
+
+Open [the classic quiz](http://127.0.0.1:3010/classic.html) in the running demo to compare two people’s answers to ten fixed questions. Each agreement earns ten percentage points. This mode uses one guest per link.
+
+To run the original SQLite version separately, use `node server.js` on port 3000. It reads `pairs.db` independently of the Next.js app. Existing SQLite records are not imported automatically.
