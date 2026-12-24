@@ -1,0 +1,93 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const root = "http://127.0.0.1:3010";
+async function api(op, body = {}, status = 200, token = "") {
+  const r = await fetch(root + "/api/social", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + token,
+    },
+    body: JSON.stringify({ ...body, op }),
+  });
+  assert.equal(r.status, status, op);
+  return r.json();
+}
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+  });
+  try {
+    const c = await browser.newPage();
+    c.setDefaultTimeout(9000);
+    await c.goto(root);
+    await c.getByText(/Create my quiz/).click();
+    await c.locator("[name=name]").fill("Sam");
+    await c.locator("[type=checkbox]").check();
+    await c.getByText("Save profile").click();
+    await c.getByText("+ New quiz").click();
+    await c.getByText("Publish quiz").click();
+    const link = await c.getByLabel("Share link").inputValue();
+    const id = new URL(link).searchParams.get("q");
+    const quiz = await api("open", { id });
+    assert.equal(quiz.items[0].key, undefined);
+    for (const match of [true, false]) {
+      const p = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+      });
+      p.setDefaultTimeout(8000);
+      await p.goto(link);
+      await p
+        .getByLabel("Nickname", { exact: true })
+        .fill(match ? "Sky" : "Lee");
+      for (const box of await p.locator("[type=checkbox]").all())
+        await box.check();
+      await p.getByText("Start quiz").click();
+      for (let i = 0; i < 10; i++) {
+        await p
+          .getByText("Question " + (i + 1) + " of 10", { exact: true })
+          .waitFor();
+        await p
+          .locator(".option")
+          .nth(i < (match ? 3 : 4) ? 1 : 0)
+          .click();
+      }
+      await p.getByText(match ? "70%" : "60%", { exact: true }).waitFor();
+      if (match) {
+        await p.locator("[name=handle]").fill("@test");
+        await p.locator("[type=checkbox]").check();
+        await p.getByText("Share contact", { exact: true }).click();
+        await p.getByText(/Contact shared/).waitFor();
+      } else {
+        const receipt = await p.evaluate(
+          (id) => JSON.parse(localStorage.getItem("receipt:" + id)).receipt,
+          id,
+        );
+        await api(
+          "contact",
+          { receipt, adult: true, consent: true, contact: "test" },
+          403,
+        );
+      }
+      await p.close();
+    }
+    const token = await c.evaluate(() => localStorage.creator);
+    const d = await api("dashboard", {}, 200, token);
+    assert.equal(d.responses.length, 2);
+    assert.equal(d.responses.filter((r) => r.matched).length, 1);
+    assert.match(d.responses.find((r) => r.matched).contact, /@test/);
+    const other = crypto.randomUUID();
+    assert.equal((await api("dashboard", {}, 200, other)).responses.length, 0);
+    await api("delete", { id }, 200, other);
+    await api("withdraw", { receipt: d.responses[0].id });
+    assert.equal((await api("dashboard", {}, 200, token)).responses.length, 1);
+    await api("toggle", { id }, 200, token);
+    await api("open", { id }, 404);
+    await api("delete", { id }, 200, token);
+    console.log(
+      "Passed creator, mobile guests, threshold, contact restrictions, isolation, withdrawal and pause",
+    );
+  } finally {
+    await browser.close();
+  }
+})();

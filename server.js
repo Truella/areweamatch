@@ -3,12 +3,12 @@ const {DatabaseSync}=require('node:sqlite')
 const db=new DatabaseSync('pairs.db')
 db.exec('CREATE TABLE IF NOT EXISTS pairs(id TEXT PRIMARY KEY,a TEXT,b TEXT,created INTEGER)')
 createServer(async(req,res)=>{
- const path=req.url.split('?')[0]
+ const url=new URL(req.url,'http://localhost'); const path=url.pathname==='/api/social' && url.searchParams.get('op')==='classic'?'/pairs'+(url.searchParams.has('pair')?'/'+url.searchParams.get('pair'):''):url.pathname
  const send=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
  try{
- if(['/', '/app.js','/hearts.svg'].includes(path)){
- res.setHeader('Content-Type',path==='/'?'text/html; charset=utf-8':path.endsWith('js')?'text/javascript':'image/svg+xml')
- return res.end(fs.readFileSync('public'+(path==='/'?'/index.html':path)))}
+ if(['/','/classic.html', '/app.js','/hearts.svg'].includes(path)){
+ res.setHeader('Content-Type',(path==='/'||path==='/classic.html')?'text/html; charset=utf-8':path.endsWith('js')?'text/javascript':'image/svg+xml')
+ return res.end(fs.readFileSync('public'+(path==='/'?'/classic.html':path)))}
  if(!/^\/pairs(\/[a-f0-9-]{36})?$/.test(path))return send(null,404)
  const id=path.split('/')[2]
  db.prepare('DELETE FROM pairs WHERE created < ?').run(Date.now()-604800000)

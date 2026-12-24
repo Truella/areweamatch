@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 (async()=>{const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
 try{
 const a=await browser.newPage({viewport:{width:390,height:844}}),b=await browser.newPage()
-await a.goto('http://localhost:3000')
+await a.goto('http://127.0.0.1:3010/classic.html')
 console.log(await a.evaluate(()=>[document.body.scrollWidth,document.body.scrollHeight]))
 for(const page of [a,b]){
 page.setDefaultTimeout(5000)
