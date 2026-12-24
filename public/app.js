@@ -25,9 +25,9 @@ async function sync(post=false,poll=false){
  clearTimeout(timer)
  if(post)show('<p>Saving answers…</p>')
  try{
- const r=await fetch('/pairs'+(id?'/'+id:''),post?{method:'POST',body:JSON.stringify(answers)}:{})
+ const r=await fetch('/api/social?op=classic'+(id?'&pair='+id:''),post?{method:'POST',body:JSON.stringify(answers)}:{})
  if(r.status===409)return sync()
- if(r.status===404)return show('<p>This link is invalid or has expired.</p><a href="/">Start over</a>')
+ if(r.status===404)return show('<p>This link is invalid or has expired.</p><a href="/classic.html">Start over</a>')
  if(!r.ok)throw Error()
  const data=await r.json()
  if(data.id){id=data.id;history.replaceState(null,'','#'+id);localStorage.setItem(id,'creator')}
@@ -41,7 +41,7 @@ async function sync(post=false,poll=false){
 }
 async function copyLink(b){try{await navigator.clipboard.writeText(location.href);b.textContent='Copied!'}catch{document.querySelector('input').select();b.textContent='Link selected — copy manually'}}
 function results(a,b){
- show('<h2>You’re a <i>'+a.filter((v,i)=>v===b[i]).length*10+'% match!</i></h2><p>Every shared answer counts for 10%. Just for fun, of course.</p><a href="/" style="font: bold 17px Arial;letter-spacing:0">Take another quiz →</a>'+questions.map(([q,...opts],i)=>'<details><summary>'+(a[i]===b[i]?'❤️ ':'')+q+'</summary>Creator · '+opts[a[i]]+'<br>Guest · '+opts[b[i]]+'</details>').join(''))
+ show('<h2>You’re a <i>'+a.filter((v,i)=>v===b[i]).length*10+'% match!</i></h2><p>Every shared answer counts for 10%. Just for fun, of course.</p><a href="/classic.html" style="font: bold 17px Arial;letter-spacing:0">Take another quiz →</a>'+questions.map(([q,...opts],i)=>'<details><summary>'+(a[i]===b[i]?'❤️ ':'')+q+'</summary>Creator · '+opts[a[i]]+'<br>Guest · '+opts[b[i]]+'</details>').join(''))
 }
 onhashchange=()=>location.reload()
 id?sync():home()
