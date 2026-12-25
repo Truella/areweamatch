@@ -1,4 +1,4 @@
 module.exports = {
-  serverExternalPackages: ["@electric-sql/pglite", "postgres"],
+  serverExternalPackages: ["@electric-sql/pglite"],
   experimental: { cpus: 2 },
 };

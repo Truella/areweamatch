@@ -32,7 +32,7 @@ One person can submit more than once. Each response keeps a snapshot of the quiz
 
 ## Run the local demo
 
-Use Node.js 24 and npm. From the repository root, leave `DATABASE_URL` unset and run the following in a POSIX shell.
+Use Node.js 24 and npm. From the repository root, leave `SUPABASE_SECRET_KEY` unset and run the following in a POSIX shell.
 
 ```sh
 npm ci
@@ -49,6 +49,7 @@ Run the browser tests in another terminal with the demo running on port 3010. Bo
 
 | Command | What it checks |
 | --- | --- |
+| `node --test data-api.test.mjs` | Function permissions, stale revisions and mocked Supabase requests (no server needed) |
 | `npm test` | Creator setup, mobile guest submissions, threshold behavior, contact restrictions, creator isolation, withdrawal, and pausing |
 | `node test.cjs` | Both participants see a 70% result in the classic quiz |
 | `npm run build` | TypeScript checks and the Next.js production build |
@@ -57,7 +58,7 @@ Run the browser tests in another terminal with the demo running on port 3010. Bo
 
 The app uses Next.js, React, TypeScript, and Tailwind CSS. Hosted mode uses Supabase Auth, PostgreSQL, and Storage. It requires a server runtime for scoring and protected dashboard queries.
 
-1. Apply [001_social.sql](supabase/migrations/001_social.sql) followed by [002_storage.sql](supabase/migrations/002_storage.sql) in a fresh Supabase project.
+1. Apply [001_social.sql](supabase/migrations/001_social.sql) followed by [002_storage.sql](supabase/migrations/002_storage.sql) and [003_data_api.sql](supabase/migrations/003_data_api.sql) in a fresh Supabase project. If the first two migrations are installed, run only 003 in the Supabase SQL Editor. It adds the server-only `quiz_api` function and preserves existing records. Enable the Data API with the public schema exposed.
 2. In Supabase Auth, configure the site URL and allowed redirects for your app origin. Enable email magic links and configure Google OAuth.
 3. Leave `LOCAL_DEMO` unset. Set the variables below in `.env.local` for development or in your hosting provider’s environment settings. Never commit credentials.
 
@@ -65,10 +66,12 @@ The app uses Next.js, React, TypeScript, and Tailwind CSS. Hosted mode uses Supa
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL, available to the browser at build time |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser-safe publishable key, required at build time |
-| `DATABASE_URL` | Server-only PostgreSQL pooler URI with verified TLS and table-owner access |
+| `SUPABASE_SECRET_KEY` | Server-only secret key from Supabase Project Settings → API Keys → Secret keys. Never prefix it with NEXT_PUBLIC or put it in client code. |
 
-4. If your database certificate requires a custom trusted CA, set `NODE_EXTRA_CA_CERTS` to its certificate file. Run `npm run build` followed by `npm start`, or deploy the Next.js app on Vercel.
+4. In Vercel, set the key for the relevant environment and redeploy. Remove the old `DATABASE_URL` after the switch. The server uses the Supabase Data API over HTTPS. To build locally, run `npm run build` followed by `npm start`, or deploy the Next.js app on Vercel.
 5. Before inviting users, test email and Google sign-in, photo uploads, creator isolation, guest submissions, and deletion against the hosted project. The local demo bypasses hosted authentication and storage.
+
+Check Vercel function logs for `Quiz API failure`. A `MISSING_…` code identifies a missing variable. For `PGRST202`, check migration 003 and the Data API schema cache. For `42501`, check service role privileges. Never grant browser roles access to the function.
 
 ## Data and privacy
 

@@ -20,7 +20,7 @@ export function getServerSideProps() {
       demo:
         process.env.NODE_ENV === "development" &&
         process.env.LOCAL_DEMO === "1" &&
-        !process.env.DATABASE_URL,
+        !process.env.SUPABASE_SECRET_KEY,
     },
   };
 }
