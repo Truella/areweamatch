@@ -40,6 +40,14 @@ export default function Home({ demo }: { demo: boolean }) {
     [order, sort] = useState("Newest"),
     [notice, notify] = useState(""),
     [avatar, photo] = useState("🍒");
+  const [pending, label] = useState(""),
+    [stale, refreshFailed] = useState(false);
+  useEffect(() => {
+    if (notice) {
+      const timer = setTimeout(() => notify(""), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [notice]);
   const started = useRef(false);
   const go = (s: string) => {
     set(s);
@@ -48,11 +56,26 @@ export default function Home({ demo }: { demo: boolean }) {
     window.scrollTo(0, 0);
   };
   const invite = () => new URLSearchParams(location.search).get("q");
-  async function call(op: string, payload: any = {}) {
+  async function call(op: string, payload: any = {}, background = false) {
+    const messages: Record<string, string> = {
+      open: "Opening invitation…",
+      dashboard: "Loading your dashboard…",
+      answer: "Calculating your match…",
+      save: "Saving quiz…",
+      profile: "Saving profile…",
+      contact: "Sharing contact…",
+      withdraw: "Removing your response…",
+      toggle: "Updating availability…",
+      delete: "Deleting quiz…",
+      removeResponse: "Deleting response…",
+      report: "Sending report…",
+    };
+    if (!background) label(messages[op] || "Please wait…");
     const token = demo
       ? localStorage.creator
       : (await auth?.auth.getSession())?.data.session?.access_token;
     const r = await fetch("/api/social", {
+      signal: AbortSignal.timeout(20000),
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -60,25 +83,75 @@ export default function Home({ demo }: { demo: boolean }) {
       },
       body: JSON.stringify({ ...payload, op }),
     });
-    const d = await r.json();
-    if (!r.ok) throw Error(d.error);
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d) {
+      const action: Record<string, string> = {
+        dashboard: "load your dashboard",
+        answer: "confirm your response",
+        save: "confirm your quiz was saved",
+        contact: "confirm your contact was shared",
+        open: "open this invitation",
+      };
+      const messages: Record<number, string> = {
+        401: "Your session expired. Sign in again to continue.",
+        403:
+          op === "contact"
+            ? "Contact sharing is only available once per match."
+            : "You don’t have permission to make this change.",
+        404: "This quiz is paused or no longer available. Ask the creator for an active link.",
+        409: "The creator changed this quiz. Reload to answer the latest version.",
+        429: "Too many requests. Wait a minute before trying again.",
+        400:
+          op === "open"
+            ? "This invitation looks incomplete. Ask for the full link."
+            : d?.error,
+      };
+      throw Object.assign(
+        Error(
+          messages[r.status] ||
+            "We couldn’t " +
+              (action[op] || "complete that action") +
+              ". Please try again shortly.",
+        ),
+        { status: r.status },
+      );
+    }
     return d;
   }
   async function run(fn: () => Promise<any>) {
     if (busy) return;
     lock(true);
+    notify("");
+    label(
+      screen === "login"
+        ? "Signing in…"
+        : screen === "profile"
+          ? "Saving profile…"
+          : "Please wait…",
+    );
     err("");
     try {
       await fn();
     } catch (e: any) {
-      err(e.message);
-      set((s) => (s === "loading" ? "home" : s));
+      if (e.name === "AbortError") return;
+      err(
+        e.name === "TimeoutError"
+          ? "The request took too long. Check your connection and try again."
+          : e instanceof TypeError
+            ? "We couldn’t connect. Check your internet connection and try again."
+            : e.message,
+      );
+      if (e.status === 401) {
+        store({ quizzes: [], responses: [] });
+        set("login");
+      } else if (screen === "loading") set("failed");
     } finally {
       lock(false);
     }
   }
   async function dashboard() {
     const d = await call("dashboard");
+    refreshFailed(false);
     store(d);
     photo(d.profile?.photo || "🍒");
     go(d.profile ? "dashboard" : "profile");
@@ -87,6 +160,14 @@ export default function Home({ demo }: { demo: boolean }) {
     if (started.current) return;
     started.current = true;
     run(async () => {
+      if (!invite() && /(?:#|&)error=/.test(location.hash)) {
+        history.replaceState(null, "", location.pathname);
+        go("login");
+        err(
+          "Sign-in didn’t finish. Try Google again or request a fresh email link.",
+        );
+        return;
+      }
       if (invite()) {
         const id = invite(),
           saved = localStorage.getItem("receipt:" + id);
@@ -107,25 +188,26 @@ export default function Home({ demo }: { demo: boolean }) {
     });
   }, []);
   useEffect(() => {
-    if (screen !== "dashboard") return;
+    if (screen !== "dashboard" || busy) return;
     let live = true;
     const t = setInterval(async () => {
       try {
-        const d = await call("dashboard");
+        const d = await call("dashboard", {}, true);
         if (live) {
+          refreshFailed(false);
           if (d.responses.length > data.responses.length)
             notify("New response from " + d.responses[0].nickname);
           store(d);
         }
       } catch {
-        if (live) err("Refresh failed. Please reload.");
+        if (live) refreshFailed(true);
       }
     }, 15000);
     return () => {
       live = false;
       clearInterval(t);
     };
-  }, [screen, data.responses.length]);
+  }, [screen, busy, data.responses.length]);
   const form =
     (fn: (f: FormData) => Promise<any>) =>
     (e: React.FormEvent<HTMLFormElement>) => {
@@ -155,6 +237,15 @@ export default function Home({ demo }: { demo: boolean }) {
   const { quizzes, responses, profile } = data;
   const rows = responses.filter((r: any) => !selected || selected === r.quiz),
     matches = rows.filter((r: any) => r.matched).length;
+  const visible = rows
+    .filter(
+      (r: any) =>
+        filter === "All" ||
+        (filter === "With contact"
+          ? r.contact
+          : r.matched === (filter === "Matched")),
+    )
+    .sort((a: any, b: any) => (order === "Newest" ? 0 : b.score - a.score));
   const change = (i: number, attrs: any) =>
     edit({
       ...draft,
@@ -178,21 +269,58 @@ export default function Home({ demo }: { demo: boolean }) {
           <i>♥</i> Are We a Match?
         </a>
         {screen === "home" ? (
-          <button onClick={start}>Creator sign in ↗</button>
+          <button onClick={start}>Creator sign in</button>
         ) : profile ? (
           <button onClick={() => go("dashboard")}>Dashboard</button>
         ) : (
-          <a href="/classic.html">Classic quiz ↗</a>
+          <a href="/classic.html">Classic quiz</a>
         )}
       </header>
-      <main aria-busy={busy}>
+      <main className={screen}>
         {demo && (
           <small>Local demo · This browser only · Use sample data</small>
         )}
-        {error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-        <fieldset disabled={busy}>
-          {screen === "loading" && <p>Loading…</p>}
+        {screen === "failed" && (
+          <article>
+            <h2>{invite() ? "Can’t open quiz" : "Unable to load"}</h2>
+            <p role="alert">{error}</p>
+            <button className="primary" onClick={() => location.reload()}>
+              Try again
+            </button>{" "}
+            <a href="/">Home</a>
+          </article>
+        )}
+        {screen !== "failed" && error && (
+          <div className="toast problem" role="alert">
+            {error}
+            {error.includes("Reload") && (
+              <button onClick={() => location.reload()}>Reload</button>
+            )}
+            <button aria-label="Dismiss error" onClick={() => err("")}>
+              ×
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div className="toast success" role="status">
+            {notice}
+          </div>
+        )}
+        {screen === "loading" ? (
+          <div className="loadingPanel" role="status">
+            <img src="/hearts.svg" alt="" />
+            <span className="spinner" />
+            {pending || "Getting ready…"}
+          </div>
+        ) : (
+          busy && (
+            <div className="toast" role="status">
+              <span className="spinner" />
+              {pending}
+            </div>
+          )
+        )}
+        <fieldset disabled={busy} aria-busy={busy}>
           {screen === "home" && (
             <section className="hero">
               <div>
@@ -237,21 +365,33 @@ export default function Home({ demo }: { demo: boolean }) {
           {screen === "login" && (
             <article>
               <h2>Creator sign in</h2>
+              <p>
+                Sign in to create quizzes and see your responses. Guests can
+                answer using just the invitation link.
+              </p>
               {auth ? (
                 <>
                   <form
                     onSubmit={form(async (f) => {
+                      label("Sending your sign-in link…");
                       const { error } = await auth.auth.signInWithOtp({
                         email: String(f.get("email")),
                         options: { emailRedirectTo: location.origin },
                       });
-                      if (error) throw error;
-                      notify("Check your inbox for a sign-in link.");
+                      if (error)
+                        throw Error(
+                          error.status === 429
+                            ? "Wait a minute before requesting another link."
+                            : "We couldn’t send a link. Check your email address and try again.",
+                        );
+                      go("sent");
                     })}
                   >
                     <input
                       required
                       type="email"
+                      autoComplete="email"
+                      aria-label="Email address"
                       name="email"
                       placeholder="Email address"
                     />
@@ -260,11 +400,15 @@ export default function Home({ demo }: { demo: boolean }) {
                   <button
                     onClick={() =>
                       run(async () => {
+                        label("Opening Google…");
                         const { error } = await auth.auth.signInWithOAuth({
                           provider: "google",
                           options: { redirectTo: location.origin },
                         });
-                        if (error) throw error;
+                        if (error)
+                          throw Error(
+                            "Google sign-in is unavailable. Try an email link instead.",
+                          );
                       })
                     }
                   >
@@ -274,6 +418,18 @@ export default function Home({ demo }: { demo: boolean }) {
               ) : (
                 <p>Creator sign-in needs Supabase configuration.</p>
               )}
+            </article>
+          )}
+          {screen === "sent" && (
+            <article>
+              <h2>Check your inbox</h2>
+              <p>
+                Open the link in your email to finish signing in. Check your
+                spam folder if it hasn’t arrived.
+              </p>
+              <button onClick={() => go("login")}>
+                Use another email or resend
+              </button>
             </article>
           )}
           {screen === "profile" && (
@@ -288,7 +444,10 @@ export default function Home({ demo }: { demo: boolean }) {
                     const bucket = auth.storage.from("avatars"),
                       path = uid + "/" + crypto.randomUUID();
                     const { error } = await bucket.upload(path, file);
-                    if (error) throw error;
+                    if (error)
+                      throw Error(
+                        "Upload failed. Choose a JPEG, PNG or WebP under 2 MB, or use an emoji.",
+                      );
                     value = bucket.getPublicUrl(path).data.publicUrl;
                   }
                   await call("profile", {
@@ -376,54 +535,126 @@ export default function Home({ demo }: { demo: boolean }) {
               {!quizzes.length && (
                 <p>Start with ten ready-made questions or write your own.</p>
               )}
-              {quizzes.map((q: any) => (
-                <article key={q.id}>
-                  <small>
-                    {q.active ? "Live" : "Paused"} · {q.views} opens ·{" "}
-                    {q.spec.threshold}% to match
-                  </small>
-                  <h3>{q.spec.title}</h3>
-                  <input
-                    readOnly
-                    aria-label="Share link"
-                    value={location.origin + "/?q=" + q.id}
-                    onClick={(e) => e.currentTarget.select()}
-                  />
-                  <button
-                    onClick={() =>
-                      run(async () => {
-                        await navigator.clipboard.writeText(
-                          location.origin + "/?q=" + q.id,
-                        );
-                        notify("Link copied");
-                      })
-                    }
-                  >
-                    Copy link
-                  </button>
-                  <button
-                    onClick={() => {
-                      edit({ ...q.spec, id: q.id });
-                      go("builder");
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button onClick={() => action("toggle", q.id)}>
-                    {q.active ? "Pause" : "Publish"}
-                  </button>
-                  <button
-                    onClick={() =>
-                      confirm("Delete this quiz and all responses?") &&
-                      action("delete", q.id)
-                    }
-                  >
-                    Delete
-                  </button>
-                </article>
-              ))}
-              <div className="bar">
+              <div className="cards">
+                {quizzes.map((q: any) => (
+                  <article key={q.id} className="quizCard">
+                    <div className="bar">
+                      <small className={q.active ? "live" : "paused"}>
+                        {q.active ? "Live" : "Paused"}
+                      </small>
+                      <span>
+                        {q.spec.items.length} questions · {q.spec.threshold}% to
+                        match
+                      </span>
+                    </div>
+                    <h3>{q.spec.title}</h3>
+                    <div className="bar metrics">
+                      <span>{q.views} opens</span>
+                      <button
+                        onClick={() => {
+                          pick(q.id);
+                          filterBy("All");
+                          document
+                            .getElementById("responses")
+                            ?.scrollIntoView();
+                        }}
+                      >
+                        {responses.filter((r: any) => r.quiz === q.id).length}{" "}
+                        responses ↓
+                      </button>
+                    </div>
+                    {q.active ? (
+                      <>
+                        <input
+                          id={q.id}
+                          readOnly
+                          aria-label="Share link"
+                          value={location.origin + "/?q=" + q.id}
+                          onClick={(e) => e.currentTarget.select()}
+                        />
+                        <button
+                          className="primary"
+                          onClick={() =>
+                            run(async () => {
+                              const field = document.getElementById(
+                                q.id,
+                              ) as HTMLInputElement;
+                              try {
+                                await navigator.clipboard.writeText(
+                                  field.value,
+                                );
+                                notify("Quiz link copied");
+                              } catch {
+                                setTimeout(() => {
+                                  field.focus();
+                                  field.select();
+                                }, 0);
+                                throw Error(
+                                  "Copy manually using the selected link.",
+                                );
+                              }
+                            })
+                          }
+                        >
+                          Copy link
+                        </button>
+                        {typeof navigator.share === "function" && (
+                          <button
+                            onClick={() =>
+                              run(async () => {
+                                label("Opening share options…");
+                                await navigator.share({
+                                  title: q.spec.title,
+                                  text: "Take my quiz — " + q.spec.title,
+                                  url: location.origin + "/?q=" + q.id,
+                                });
+                              })
+                            }
+                          >
+                            Share
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <p>Publish again to reopen the same link.</p>
+                    )}
+                    <div className="tools">
+                      <button
+                        onClick={() => {
+                          edit({ ...q.spec, id: q.id });
+                          go("builder");
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button onClick={() => action("toggle", q.id)}>
+                        {q.active ? "Pause" : "Publish"}
+                      </button>
+                      <button
+                        onClick={() =>
+                          confirm("Delete this quiz and all responses?") &&
+                          action("delete", q.id)
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="bar" id="responses">
                 <h3>Responses</h3>
+                <button
+                  onClick={() =>
+                    run(async () => {
+                      store(await call("dashboard"));
+                      refreshFailed(false);
+                      notify("Responses updated");
+                    })
+                  }
+                >
+                  Refresh
+                </button>
                 <select
                   aria-label="Quiz"
                   value={selected}
@@ -437,6 +668,11 @@ export default function Home({ demo }: { demo: boolean }) {
                   ))}
                 </select>
               </div>
+              <p className="sync">
+                {stale
+                  ? "Refresh failed. Showing the last saved counts. We’ll retry automatically."
+                  : "Updates every 15 seconds · Counts include repeat submissions"}
+              </p>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {[
                   rows.length,
@@ -478,55 +714,82 @@ export default function Home({ demo }: { demo: boolean }) {
                 <option>Newest</option>
                 <option>Highest score</option>
               </select>
-              {rows
-                .filter(
-                  (r: any) =>
-                    filter === "All" ||
-                    (filter === "With contact"
-                      ? r.contact
-                      : r.matched === (filter === "Matched")),
-                )
-                .sort((a: any, b: any) =>
-                  order === "Newest" ? 0 : b.score - a.score,
-                )
-                .map((r: any) => (
-                  <details key={r.id}>
-                    <summary>
-                      {r.nickname} · {r.score}% ·{" "}
-                      {r.matched ? "Matched" : "Didn’t match"}{" "}
-                      {r.contact ? "✉" : ""}
-                    </summary>
-                    <p>
-                      {r.snapshot.title} ·{" "}
-                      {new Date(r.created).toLocaleString()}
+              {!visible.length && (
+                <div className="empty">
+                  {rows.length
+                    ? "No responses fit this filter."
+                    : quizzes.length
+                      ? "No responses yet. Share a live quiz link to start collecting answers."
+                      : "Your first responses will appear here."}
+                </div>
+              )}
+              {visible.map((r: any) => (
+                <details key={r.id}>
+                  <summary>
+                    {r.nickname} · {r.score}% ·{" "}
+                    {r.matched ? "Matched" : "Didn’t match"}{" "}
+                    {r.contact ? " · Contact shared" : ""}
+                  </summary>
+                  <p>
+                    {r.snapshot.title} · {new Date(r.created).toLocaleString()}
+                  </p>
+                  {r.contact && <strong>{r.contact}</strong>}
+                  {r.snapshot.items.map((q: any, i: number) => (
+                    <p key={i}>
+                      {q.prompt}
+                      <br />
+                      <span className={q.key === r.answers[i] ? "same" : ""}>
+                        {r.nickname} · {q.options[r.answers[i]]}
+                      </span>
+                      <br />
+                      You · {q.options[q.key]}
                     </p>
-                    {r.contact && <strong>{r.contact}</strong>}
-                    {r.snapshot.items.map((q: any, i: number) => (
-                      <p key={i}>
-                        {q.prompt}
-                        <br />
-                        Them — {q.options[r.answers[i]]}
-                        <br />
-                        You — {q.options[q.key]}
-                      </p>
-                    ))}
-                    <button
-                      onClick={() =>
-                        confirm("Delete this response?") &&
-                        action("removeResponse", r.id)
-                      }
-                    >
-                      Delete response
-                    </button>
-                  </details>
-                ))}
+                  ))}
+                  <button
+                    onClick={() =>
+                      confirm("Delete this response?") &&
+                      action("removeResponse", r.id)
+                    }
+                  >
+                    Delete response
+                  </button>
+                </details>
+              ))}
             </>
           )}
           {screen === "builder" && (
             <form
               onSubmit={form(async () => {
+                const invalid = draft.items.findIndex(
+                  (q: any) =>
+                    new Set(q.options.map((x: string) => x.trim())).size !==
+                      3 ||
+                    !q.prompt.trim() ||
+                    q.options.some((x: string) => !x.trim()),
+                );
+                if (invalid >= 0) {
+                  document
+                    .getElementById("item" + invalid)
+                    ?.scrollIntoView({ block: "center" });
+                  throw Error(
+                    "Question " +
+                      (invalid + 1) +
+                      " needs a prompt and three different answers.",
+                  );
+                }
                 await call("save", draft);
-                await dashboard();
+                try {
+                  await dashboard();
+                  notify(
+                    draft.id
+                      ? "Quiz updated"
+                      : "Quiz published. Copy the link to invite people.",
+                  );
+                } catch {
+                  go("dashboard");
+                  refreshFailed(true);
+                  err("Quiz saved. Refresh your dashboard to see the changes.");
+                }
               })}
             >
               <h2>{draft.id ? "Edit quiz" : "Make it yours"}</h2>
@@ -568,12 +831,15 @@ export default function Home({ demo }: { demo: boolean }) {
               </p>
               <button
                 type="button"
-                onClick={() => edit({ ...draft, items: [] })}
+                onClick={() =>
+                  confirm("Clear all questions from this draft?") &&
+                  edit({ ...draft, items: [] })
+                }
               >
                 Clear questions
               </button>
               {draft.items.map((q: any, i: number) => (
-                <article key={i}>
+                <article key={i} id={"item" + i}>
                   <label>
                     Question {i + 1}
                     <input
@@ -668,9 +934,12 @@ export default function Home({ demo }: { demo: boolean }) {
                   </button>
                 </>
               )}
-              <button disabled={!draft.items.length} className="primary">
-                {draft.id ? "Save changes" : "Publish quiz"}
-              </button>
+              <div className="publish bar">
+                <b>{draft.items.length} / 50 questions</b>
+                <button disabled={!draft.items.length} className="primary">
+                  {draft.id ? "Save changes" : "Publish quiz"}
+                </button>
+              </div>
             </form>
           )}
           {screen === "invite" && (
@@ -723,13 +992,16 @@ export default function Home({ demo }: { demo: boolean }) {
                 Question {index + 1} of {guest.items.length}
               </small>
               <progress value={index + 1} max={guest.items.length} />
-              <h3>{guest.items[index].prompt}</h3>
+              <h3 aria-live="polite">{guest.items[index].prompt}</h3>
+              {index === guest.items.length - 1 && (
+                <p>Choose your last answer to submit and see your score.</p>
+              )}
               {guest.items[index].options.map((o: string, j: number) => (
                 <button
                   className={
                     "option " + (answers[index] === j ? "selected" : "")
                   }
-                  key={j}
+                  key={index + "-" + j}
                   onClick={() =>
                     run(async () => {
                       const list = answers.slice(0, index);
@@ -745,6 +1017,9 @@ export default function Home({ demo }: { demo: boolean }) {
                         adult: true,
                         consent: true,
                       });
+                      d.title = guest.title;
+                      d.name = guest.name;
+                      d.threshold = guest.threshold;
                       reveal(d);
                       go("result");
                       localStorage.setItem(
@@ -754,6 +1029,7 @@ export default function Home({ demo }: { demo: boolean }) {
                     })
                   }
                 >
+                  <span>{String.fromCharCode(65 + j)}</span>
                   {o}
                 </button>
               ))}
@@ -764,15 +1040,22 @@ export default function Home({ demo }: { demo: boolean }) {
           )}
           {screen === "result" && (
             <article>
-              <small>Your compatibility</small>
-              <h1>
-                <em>{result.score}%</em>
-              </h1>
-              <h3>
-                {result.matched
-                  ? "It’s a match!"
-                  : "Below the match score this time"}
-              </h3>
+              <div className="score">
+                <small>{result.title || "Your compatibility"}</small>
+                {result.name && (
+                  <p>
+                    With {result.name} · {result.threshold}% to match
+                  </p>
+                )}
+                <h1>
+                  <em>{result.score}%</em>
+                </h1>
+                <h3>
+                  {result.matched
+                    ? "It’s a match!"
+                    : "Below the match score this time"}
+                </h3>
+              </div>
               {result.matched && !result.sent && (
                 <form
                   onSubmit={form(async (f) => {
@@ -831,7 +1114,11 @@ export default function Home({ demo }: { demo: boolean }) {
                 </form>
               )}
               {result.sent && <p>Contact shared with the creator.</p>}
-              <p>Reopen this link in this browser to remove your response.</p>
+              <p>
+                The creator can see your nickname, answers and score. To remove
+                your response, reopen this link in the same browser before
+                clearing site data.
+              </p>
               <button
                 onClick={() =>
                   run(async () => {
@@ -845,7 +1132,9 @@ export default function Home({ demo }: { demo: boolean }) {
               >
                 Delete my response
               </button>
-              <a href="/">Create your own quiz →</a>
+              <a className="primary" href="/">
+                Create your own quiz →
+              </a>
             </article>
           )}
         </fieldset>

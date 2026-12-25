@@ -238,3 +238,375 @@ progress {
     font-size: 32px;
   }
 }
+
+/* Creator workspace and shared quiz screens */
+:root {
+  --berry: #bd2249;
+  --line: #eadad6;
+  --muted: #755964;
+}
+body {
+  background:
+    radial-gradient(ellipse at 80% 0, #ffe5df66, transparent 60%), #fff8ee;
+}
+fieldset {
+  width: 100%;
+  border: 0;
+}
+header {
+  gap: 8px;
+}
+button,
+a,
+select,
+input {
+  transition:
+    background 0.16s,
+    border-color 0.16s,
+    transform 0.16s;
+  touch-action: manipulation;
+}
+button:active {
+  transform: scale(0.98);
+}
+:focus-visible {
+  outline: 3px solid #8c427d;
+  outline-offset: 3px;
+}
+button:disabled {
+  cursor: wait;
+}
+.primary {
+  display: inline-block;
+  border-radius: 32px;
+}
+input:not([type="checkbox"], [type="radio"]):focus {
+  outline: 2px solid #d52c56;
+  outline-offset: 1px;
+}
+input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 21px;
+  height: 21px;
+}
+.check {
+  cursor: pointer;
+}
+main:not(.home, .dashboard) {
+  max-width: 850px;
+}
+main:not(.home, .dashboard) article,
+details,
+.quizCard {
+  box-shadow:
+    0 8px 28px #54213308,
+    0 3px #eadad650;
+}
+:is(.login, .invite, .profile, .quiz, .result) article {
+  padding: clamp(22px, 5vw, 46px);
+}
+:is(.login, .invite, .profile, .result) form .primary,
+.login article > button {
+  width: 100%;
+}
+.login article > button {
+  margin-top: 18px;
+}
+.profile [aria-pressed] {
+  font-size: 24px;
+}
+.loadingPanel {
+  min-height: 55vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-weight: bold;
+  flex-wrap: wrap;
+  align-content: center;
+}
+.loadingPanel img {
+  width: 100%;
+  height: 108px;
+  margin-bottom: 12px;
+}
+.toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  z-index: 10;
+  background: #391f31;
+  color: white;
+  border-radius: 18px;
+  padding: 14px 20px;
+  box-shadow: 0 8px 28px #28102230;
+}
+.toast.problem {
+  background: #952141;
+}
+.toast button {
+  background: transparent;
+  color: white;
+  padding: 4px 10px;
+  margin: 0;
+}
+.spinner {
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.dashboard .bar h2 {
+  font-size: 32px;
+}
+.dashboard fieldset > .bar:nth-child(2),
+#responses {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 20px;
+  scroll-margin-top: 20px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 18px;
+  margin: 14px 0 36px;
+}
+.quizCard {
+  margin: 0;
+  padding: 24px;
+  min-width: 0;
+}
+.quizCard .bar {
+  font-size: 14px;
+  color: var(--muted);
+}
+.live,
+.paused {
+  padding: 5px 11px;
+  border-radius: 18px;
+}
+.live {
+  color: #216146;
+  background: #e0f5e8;
+}
+.live:before {
+  content: "● ";
+  font-size: 10px;
+}
+.paused {
+  background: #fff1d2;
+  color: #81561e;
+}
+.quizCard .metrics button {
+  border: 0;
+  padding: 0;
+  color: var(--berry);
+  margin: 0;
+}
+.quizCard input[readonly] {
+  font-size: 14px;
+  color: #725866;
+  background: #fff9f7;
+  margin: 16px 0 8px;
+}
+.tools {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  padding-top: 10px;
+}
+.tools button {
+  border: none;
+  padding: 8px 12px;
+  margin: 0;
+}
+.tools button:hover {
+  background: #fff0ef;
+}
+.tools button:last-child {
+  margin-left: auto;
+  color: #ab2140;
+}
+.sync,
+.empty {
+  color: var(--muted);
+  font-size: 14px;
+}
+.sync {
+  margin: 4px 0;
+}
+.empty {
+  border: 1px dashed #c8aba9;
+  border-radius: 18px;
+  text-align: center;
+  padding: 36px 14px;
+  margin: 16px auto;
+}
+.stat {
+  min-width: 0;
+  border-radius: 18px;
+}
+.stat strong {
+  font-size: 34px;
+}
+.stat:nth-child(2) {
+  background: #ffe2e6;
+  color: #972446;
+}
+details {
+  padding: 18px 22px;
+}
+details p {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+details strong {
+  display: block;
+  color: #92254a;
+  font: 600 16px Arial;
+  letter-spacing: 0;
+}
+.builder .publish {
+  position: sticky;
+  bottom: 12px;
+  border-radius: 28px;
+  padding: 8px 14px;
+  background: #391f31;
+  color: white;
+  margin-top: 22px;
+  box-shadow: 0 6px 22px #391f3130;
+}
+.publish .primary {
+  background: #fff1ee;
+  color: #9d1941;
+  box-shadow: none;
+  margin: 0;
+}
+.builder .check:has(:checked) input:not([type="radio"]) {
+  background: #fff1f2;
+  border-color: #ce2851;
+}
+.builder article {
+  margin: 24px auto;
+}
+.quiz progress {
+  height: 9px;
+  margin: 16px 0 28px;
+}
+.quiz h3 {
+  font-size: clamp(28px, 4vw, 38px);
+  margin-bottom: 26px;
+}
+.quiz .option {
+  justify-content: flex-start;
+  padding: 15px;
+  gap: 14px;
+}
+.quiz .option span {
+  background: #ffebee;
+  color: var(--berry);
+  border-radius: 10px;
+  padding: 6px 11px;
+}
+.quiz .option:hover {
+  background: #fff5f6;
+}
+.score {
+  background: linear-gradient(140deg, #ffebe8, #fff3dd);
+  text-align: center;
+  border-radius: 20px;
+  padding: 26px 14px;
+  margin-bottom: 26px;
+}
+.score h1 {
+  font-size: 80px;
+}
+.score h3 {
+  margin-bottom: 0;
+}
+.result article > a,
+.result article > button {
+  width: 100%;
+  text-align: center;
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  header .logo {
+    font-size: 18px;
+  }
+  header a:not(.logo) {
+    font-size: 14px;
+  }
+  main {
+    padding-top: 22px;
+  }
+  .dashboard .bar h2 {
+    width: 100%;
+    margin: 10px 0;
+  }
+  .quizCard {
+    padding: 18px;
+  }
+  .stat {
+    margin: 0;
+  }
+  .stat:last-child {
+    grid-column: span 2;
+  }
+  .dashboard .grid {
+    margin: 16px auto;
+  }
+  .dashboard fieldset > select {
+    max-width: 48%;
+    padding: 10px;
+    font-size: 14px;
+  }
+  .publish b {
+    font-size: 13px;
+  }
+  .publish .primary {
+    padding: 12px 15px;
+    font-size: 14px;
+  }
+  .builder .publish {
+    gap: 4px;
+    bottom: 8px;
+  }
+  .hero h1 {
+    font-size: clamp(42px, 12.7vw, 65px);
+  }
+  .hero aside {
+    transform: none;
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.same {
+  color: #216146;
+  font-weight: 600;
+}
+.toast.success {
+  pointer-events: none;
+}
+.sent article {
+  text-align: center;
+}

@@ -20,6 +20,13 @@ async function api(op, body = {}, status = 200, token = "") {
   try {
     const c = await browser.newPage();
     c.setDefaultTimeout(9000);
+    await c.addInitScript(() =>
+      Object.defineProperty(navigator, "share", {
+        value: async (data) => {
+          window.shared = data;
+        },
+      }),
+    );
     await c.goto(root);
     await c.getByText(/Create my quiz/).click();
     await c.locator("[name=name]").fill("Sam");
@@ -28,6 +35,8 @@ async function api(op, body = {}, status = 200, token = "") {
     await c.getByText("+ New quiz").click();
     await c.getByText("Publish quiz").click();
     const link = await c.getByLabel("Share link").inputValue();
+    await c.getByRole("button", { name: "Share", exact: true }).click();
+    assert.equal((await c.evaluate(() => window.shared)).url, link);
     const id = new URL(link).searchParams.get("q");
     const quiz = await api("open", { id });
     assert.equal(quiz.items[0].key, undefined);
@@ -71,6 +80,16 @@ async function api(op, body = {}, status = 200, token = "") {
       }
       await p.close();
     }
+    await c.setViewportSize({ width: 375, height: 812 });
+    await c.getByText("Refresh", { exact: true }).click();
+    await c.getByText("2 responses ↓").click();
+    await c.getByText(/Sky · 70%/).click();
+    await c.getByText(/@test/).waitFor();
+    assert.equal(await c.evaluate(() => document.body.scrollWidth), 375);
+    await c
+      .getByLabel("Status", { exact: true })
+      .selectOption({ label: "With contact" });
+    assert.equal(await c.locator("details").count(), 1);
     const token = await c.evaluate(() => localStorage.creator);
     const d = await api("dashboard", {}, 200, token);
     assert.equal(d.responses.length, 2);
@@ -83,6 +102,14 @@ async function api(op, body = {}, status = 200, token = "") {
     assert.equal((await api("dashboard", {}, 200, token)).responses.length, 1);
     await api("toggle", { id }, 200, token);
     await api("open", { id }, 404);
+    const paused = await browser.newPage();
+    paused.setDefaultTimeout(5000);
+    await paused.goto(link);
+    await paused.getByText(/This quiz is paused/).waitFor();
+    await api("toggle", { id }, 200, token);
+    await paused.getByText("Try again").click();
+    await paused.getByLabel("Nickname", { exact: true }).waitFor();
+    await paused.close();
     await api("delete", { id }, 200, token);
     console.log(
       "Passed creator, mobile guests, threshold, contact restrictions, isolation, withdrawal and pause",

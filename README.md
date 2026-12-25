@@ -8,9 +8,9 @@ The creator app is for adults 18 and older. Participants confirm their own age. 
 
 1. **Create a profile.** Choose a display name, bio, and avatar. Guests see these when they open your quiz.
 2. **Build a quiz.** Start with ten questions about topics like travel, communication, and relationships, or write your own. Each quiz can have 1–50 questions with three distinct choices each. Pick your preferred answer and give each question a weight of 1, 2, or 3.
-3. **Set the match threshold.** Choose 1–100%. The default is 70%. Publish the quiz and copy its link. You can edit, pause, reopen, or delete it later.
+3. **Set the match threshold.** Choose 1–100%. The default is 70%. Publish the quiz and copy its link, or use Share on supported devices. Anyone with the link can open a live quiz. You can edit, pause, reopen, or delete it later.
 4. **Collect responses.** Guests enter a nickname and agree to share their answers and score with you. The server calculates the result. Only guests who match can submit contact details, and sharing requires separate consent.
-5. **Review the dashboard.** Compare each guest’s answers with yours, filter by quiz or match status, find responses with contact details, and sort by date or score. The dashboard refreshes every 15 seconds while open.
+5. **Review the dashboard.** Compare each guest’s answers with yours, filter by quiz or match status, find responses with contact details, and sort by date or score. The dashboard refreshes every 15 seconds while open. Select Refresh to check immediately or use the response count on a quiz card to jump to its submissions.
 
 ### How scoring works
 
