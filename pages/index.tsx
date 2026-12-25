@@ -288,7 +288,13 @@ export default function Home({
       go("login");
     });
   const { quizzes, responses, profile } = data;
-  const rows = responses.filter((r: any) => !selected || selected === r.quiz),
+  const activeQuiz =
+    quizzes.length > 1 && quizzes.some((q: any) => q.id === selected)
+      ? selected
+      : "";
+  const rows = responses.filter(
+      (r: any) => !activeQuiz || activeQuiz === r.quiz,
+    ),
     matches = rows.filter((r: any) => r.matched).length;
   const visible = rows
     .filter(
@@ -812,19 +818,21 @@ export default function Home({
                 >
                   Refresh
                 </button>
-                <Dropdown
-                  label="Quiz"
-                  wide
-                  value={selected || "all"}
-                  onChange={(v) => pick(v === "all" ? "" : v)}
-                  options={[
-                    { value: "all", text: "All quizzes" },
-                    ...quizzes.map((q: any) => ({
-                      value: q.id,
-                      text: q.spec.title,
-                    })),
-                  ]}
-                />
+                {quizzes.length > 1 && (
+                  <Dropdown
+                    label="Quiz"
+                    wide
+                    value={activeQuiz || "all"}
+                    onChange={(v) => pick(v === "all" ? "" : v)}
+                    options={[
+                      { value: "all", text: "All quizzes" },
+                      ...quizzes.map((q: any) => ({
+                        value: q.id,
+                        text: q.spec.title,
+                      })),
+                    ]}
+                  />
+                )}
               </div>
               <p className="sync">
                 {stale
@@ -1024,7 +1032,12 @@ export default function Home({
                   Custom link (optional)
                   <input
                     value={draft.slug || ""}
-                    onChange={(e) => edit({ ...draft, slug: e.target.value })}
+                    onChange={(e) =>
+                      edit({ ...draft, slug: e.target.value.toLowerCase() })
+                    }
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     placeholder="e.g. sam-weekend"
                     pattern="[a-z0-9][a-z0-9\-]{2,39}"
                     maxLength={40}
