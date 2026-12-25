@@ -1260,3 +1260,43 @@ header nav a:hover,
 .templatePreview li { margin: .85rem 0; font-weight: 600; }
 .templatePreview small { display:block; margin-top:.25rem; font-weight:400; line-height:1.45; }
 .templatePreview button { margin: .35rem .35rem 0 0; }
+.builder .questionCard {
+  padding: 0 18px;
+  margin: 14px auto;
+}
+.builder .questionToggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  align-items: center;
+  gap: 4px 14px;
+  width: 100%;
+  margin: 0;
+  padding: 15px 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--berry);
+}
+.questionToggle strong {
+  grid-column: 1;
+  color: #341c2b;
+  overflow-wrap: anywhere;
+}
+.questionToggle::after {
+  content: "";
+  grid-area: 1 / 2;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.questionToggle[aria-expanded="true"]::after {
+  transform: rotate(225deg);
+}
+.questionCard > button:last-child:not(.questionToggle) {
+  margin-bottom: 18px;
+}

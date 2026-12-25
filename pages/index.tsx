@@ -70,7 +70,7 @@ export default function Home({
     [error, err] = useState(""),
     [busy, lock] = useState(false),
     [data, store] = useState<any>({ quizzes: [], responses: [] }),
-    [draft, edit] = useState<any>(fresh),
+    [draft, setDraft] = useState<any>(fresh),
     [guest, load] = useState<any>({}),
     [answers, choose] = useState<Answer[]>([]),
     [index, step] = useState(0),
@@ -306,6 +306,19 @@ export default function Home({
           : r.matched === (filter === "Matched")),
     )
     .sort((a: any, b: any) => (order === "Newest" ? 0 : b.score - a.score));
+  const [collapsed, setCollapsed] = useState<Set<object>>(new Set());
+  function edit(next: any) {
+    setDraft(next);
+    if (collapsed.size)
+      setCollapsed(new Set(next.items.filter((q: object) => collapsed.has(q))));
+  }
+  function toggleQuestion(question: object) {
+    setCollapsed((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(question)) next.add(question);
+      return next;
+    });
+  }
   const change = (i: number, attrs: any) =>
     edit({
       ...draft,
@@ -940,9 +953,13 @@ export default function Home({
                     q.options.some((x: string) => !x.trim()),
                 );
                 if (invalid >= 0) {
-                  document
-                    .getElementById("item" + invalid)
-                    ?.scrollIntoView({ block: "center" });
+                  if (collapsed.has(draft.items[invalid]))
+                    toggleQuestion(draft.items[invalid]);
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById("item" + invalid)
+                      ?.scrollIntoView({ block: "center" }),
+                  );
                   throw Error(
                     "Question " +
                       (invalid + 1) +
@@ -1113,119 +1130,142 @@ export default function Home({
                 Clear questions
               </button>
               {draft.items.map((q: any, i: number) => (
-                <article key={i} id={"item" + i}>
-                  <label>
-                    Question {i + 1}
-                    <input
-                      required
-                      maxLength={200}
-                      value={q.prompt}
-                      onChange={(e) => change(i, { prompt: e.target.value })}
-                    />
-                  </label>
-                  <Dropdown
-                    label={"Format for question " + (i + 1)}
-                    value={q.kind || "single"}
-                    onChange={(value) => {
-                      const kind = value;
-                      change(i, {
-                        kind,
-                        key: kind === "multi" ? [0] : kind === "scale" ? 2 : 0,
-                        options:
-                          kind === "scale"
-                            ? scale
-                            : q.kind === "scale"
-                              ? ["", "", ""]
-                              : q.options,
-                      });
-                    }}
-                    options={[
-                      { value: "single", text: "Single choice" },
-                      { value: "multi", text: "Checkboxes" },
-                      { value: "scale", text: "Scale · 1 to 5" },
-                    ]}
-                  />
-                  {q.kind === "multi" && (
-                    <p className="hint">
-                      {challenge
-                        ? "Tick all correct answers. Friends need the exact set."
-                        : "Tick all your preferences. Shared picks earn partial credit."}
-                    </p>
-                  )}
-                  {q.kind === "scale" ? (
-                    <>
-                      <p className="hint">
-                        Choose your number. 1 is low and 5 is high.{" "}
-                        {challenge
-                          ? "Only this number earns points."
-                          : "Closer answers earn more."}
-                      </p>
-                      <div className="scale">
-                        {scale.map((n, j) => (
-                          <button
-                            type="button"
-                            key={n}
-                            aria-pressed={q.key === j}
-                            onClick={() => change(i, { key: j })}
-                          >
-                            {n}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    q.options.map((o: string, j: number) => (
-                      <div className="check" key={j}>
-                        <input
-                          aria-label={"Prefer option " + (j + 1)}
-                          type={q.kind === "multi" ? "checkbox" : "radio"}
-                          name={"key" + i}
-                          checked={
-                            q.kind === "multi" ? q.key.includes(j) : q.key === j
-                          }
-                          onChange={() =>
-                            change(i, {
-                              key:
-                                q.kind === "multi" ? toggleChoice(q.key, j) : j,
-                            })
-                          }
-                        />
-                        <input
-                          aria-label={"Option " + (j + 1)}
-                          required
-                          maxLength={120}
-                          value={o}
-                          onChange={(e) =>
-                            change(i, {
-                              options: q.options.map((v: string, k: number) =>
-                                k === j ? e.target.value : v,
-                              ),
-                            })
-                          }
-                        />
-                      </div>
-                    ))
-                  )}
-                  Weight{" "}
-                  <Dropdown
-                    label={"Weight for question " + (i + 1)}
-                    value={String(q.weight)}
-                    options={["1", "2", "3"]}
-                    onChange={(value) => change(i, { weight: +value })}
-                  />
+                <article className="questionCard" key={i} id={"item" + i}>
                   <button
                     type="button"
-                    onClick={() =>
-                      edit({
-                        ...draft,
-                        items: draft.items.filter(
-                          (_: any, j: number) => i !== j,
-                        ),
-                      })
-                    }
+                    className="questionToggle"
+                    aria-expanded={!collapsed.has(q)}
+                    onClick={() => toggleQuestion(q)}
                   >
-                    Remove
+                    <span>Question {i + 1}</span>
+                    {collapsed.has(q) && (
+                      <strong>{q.prompt.trim() || "Untitled question"}</strong>
+                    )}
                   </button>
+                  {!collapsed.has(q) && (
+                    <>
+                      <label>
+                        <input
+                          aria-label={"Question " + (i + 1)}
+                          required
+                          maxLength={200}
+                          value={q.prompt}
+                          onChange={(e) =>
+                            change(i, { prompt: e.target.value })
+                          }
+                        />
+                      </label>
+                      <Dropdown
+                        label={"Format for question " + (i + 1)}
+                        value={q.kind || "single"}
+                        onChange={(value) => {
+                          const kind = value;
+                          change(i, {
+                            kind,
+                            key:
+                              kind === "multi" ? [0] : kind === "scale" ? 2 : 0,
+                            options:
+                              kind === "scale"
+                                ? scale
+                                : q.kind === "scale"
+                                  ? ["", "", ""]
+                                  : q.options,
+                          });
+                        }}
+                        options={[
+                          { value: "single", text: "Single choice" },
+                          { value: "multi", text: "Checkboxes" },
+                          { value: "scale", text: "Scale · 1 to 5" },
+                        ]}
+                      />
+                      {q.kind === "multi" && (
+                        <p className="hint">
+                          {challenge
+                            ? "Tick all correct answers. Friends need the exact set."
+                            : "Tick all your preferences. Shared picks earn partial credit."}
+                        </p>
+                      )}
+                      {q.kind === "scale" ? (
+                        <>
+                          <p className="hint">
+                            Choose your number. 1 is low and 5 is high.{" "}
+                            {challenge
+                              ? "Only this number earns points."
+                              : "Closer answers earn more."}
+                          </p>
+                          <div className="scale">
+                            {scale.map((n, j) => (
+                              <button
+                                type="button"
+                                key={n}
+                                aria-pressed={q.key === j}
+                                onClick={() => change(i, { key: j })}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        q.options.map((o: string, j: number) => (
+                          <div className="check" key={j}>
+                            <input
+                              aria-label={"Prefer option " + (j + 1)}
+                              type={q.kind === "multi" ? "checkbox" : "radio"}
+                              name={"key" + i}
+                              checked={
+                                q.kind === "multi"
+                                  ? q.key.includes(j)
+                                  : q.key === j
+                              }
+                              onChange={() =>
+                                change(i, {
+                                  key:
+                                    q.kind === "multi"
+                                      ? toggleChoice(q.key, j)
+                                      : j,
+                                })
+                              }
+                            />
+                            <input
+                              aria-label={"Option " + (j + 1)}
+                              required
+                              maxLength={120}
+                              value={o}
+                              onChange={(e) =>
+                                change(i, {
+                                  options: q.options.map(
+                                    (v: string, k: number) =>
+                                      k === j ? e.target.value : v,
+                                  ),
+                                })
+                              }
+                            />
+                          </div>
+                        ))
+                      )}
+                      Weight{" "}
+                      <Dropdown
+                        label={"Weight for question " + (i + 1)}
+                        value={String(q.weight)}
+                        options={["1", "2", "3"]}
+                        onChange={(value) => change(i, { weight: +value })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          edit({
+                            ...draft,
+                            items: draft.items.filter(
+                              (_: any, j: number) => i !== j,
+                            ),
+                          })
+                        }
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
                 </article>
               ))}
               {draft.items.length < 50 && (
