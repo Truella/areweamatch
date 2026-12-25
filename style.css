@@ -632,12 +632,56 @@ footer {
   padding: 24px;
 }
 footer a,
-.directory p a,
 .qr {
   text-decoration: underline;
 }
 .directory article {
-  margin: 40px auto;
+  max-width: 620px;
+  margin: 26px auto;
+}
+.directory .portrait {
+  position: relative;
+  margin: -48px 0 12px;
+}
+.directory h1 {
+  font-size: clamp(32px, 6vw, 42px);
+  margin-bottom: 4px;
+}
+.directory .quizShelf {
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.directory .quizShelf h2, .directory .emptyShelf h2 {
+  font-size: 24px;
+}
+.directory .option {
+  background: #fff7f3;
+  border: 1px solid var(--line);
+}
+.directory .option span {
+  color: var(--berry);
+  font-size: 22px;
+}
+.emptyShelf {
+  margin-top: 24px;
+  padding: 24px 16px;
+  border-radius: 18px;
+  text-align: center;
+  background: #fff7f3;
+}
+.emptyShelf svg {
+  margin: 0 auto 12px;
+}
+.emptyShelf p {
+  margin: 10px auto 16px;
+  max-width: 32ch;
+  color: var(--muted);
+}
+.emptyShelf a {
+  color: var(--berry);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .qr {
   display: block;
@@ -698,7 +742,7 @@ header nav a[aria-current] {
 }
 header nav a:hover,
 .handle,
-.visibility a,
+.profilePreview,
 .saveRow a {
   color: var(--berry);
 }
@@ -710,8 +754,7 @@ header nav a:hover,
   margin: 16px 0 24px;
 }
 .overview,
-.welcome,
-.visibility {
+.welcome {
   background: #fbe8e2;
   border-radius: 24px;
 }
@@ -796,16 +839,17 @@ header nav a:hover,
 .identity p {
   white-space: pre-line;
 }
-.visibility {
-  padding: 20px;
+.profilePreview {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
   background: #fff7f3;
+  border-radius: 30px;
 }
-.visibility h3 {
-  font-size: 23px;
-  margin: 0;
-}
-.visibility p {
-  margin: 9px 0;
+.profilePreview:hover, .directory .option:hover {
+  border-color: var(--berry);
 }
 .accountActions {
   font-size: 14px;

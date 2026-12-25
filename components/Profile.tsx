@@ -40,7 +40,7 @@ export function AgeCheck({
     </label>
   );
 }
-function Portrait({ value }: { value: string }) {
+export function Portrait({ value }: { value: string }) {
   return (
     <span className="portrait">
       {value.startsWith("https://") || value.startsWith("blob:") ? (
@@ -67,35 +67,26 @@ export function ProfileView({
       </div>
       <div className="inset">
         <div className="bar">
-          <Portrait value={profile.photo} />
+          <Portrait value={profile.photo || "🍒"} />
           <a className="primary" href="/profile/edit">
             Edit profile
           </a>
         </div>
         <h2>{profile.name}</h2>
-        {profile.handle && (
-          <a className="handle" href={"/u/" + profile.handle}>
-            @{profile.handle} →
-          </a>
-        )}
+        {profile.handle && <span className="handle">@{profile.handle}</span>}
         <p>
           {profile.bio ||
             "Add a short bio to introduce yourself to people who take your quiz."}
         </p>
-        <section className="visibility">
-          <h3>What guests see</h3>
-          <p>Your name, avatar and bio appear on your invitations.</p>
-          {profile.handle ? (
-            <>
-              <p>
-                Only live quizzes you choose to list appear on your public page.
-              </p>
-              <a href={"/u/" + profile.handle}>View public profile →</a>
-            </>
-          ) : (
-            <p>You have no public profile page. Add a handle to create one.</p>
-          )}
-        </section>
+        {profile.handle ? (
+          <a className="profilePreview" href={"/u/" + profile.handle}>
+            View public profile <span aria-hidden="true">→</span>
+          </a>
+        ) : (
+          <a className="profilePreview" href="/profile/edit#handle">
+            Add a public handle <span aria-hidden="true">→</span>
+          </a>
+        )}
         <div className="bar accountActions">
           <span>18+ confirmed</span>
           <button onClick={signOut}>
@@ -217,6 +208,7 @@ export function ProfileEditor({
         <label>
           Public handle <span className="hint">Optional</span>
           <input
+            id="handle"
             name="handle"
             value={handle}
             onChange={(e) => setHandle(e.target.value.toLowerCase())}
