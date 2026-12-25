@@ -63,6 +63,8 @@ async function api(op, body = {}, status = 200, token = "") {
       }
       await p.getByText(match ? "70%" : "60%", { exact: true }).waitFor();
       if (match) {
+        await p.getByRole("combobox", { name: "Contact method" }).click();
+        await p.getByRole("option", { name: "Telegram" }).click();
         await p.locator("[name=handle]").fill("@test");
         await p.locator("[type=checkbox]").check();
         await p.getByText("Share contact", { exact: true }).click();
@@ -86,15 +88,17 @@ async function api(op, body = {}, status = 200, token = "") {
     await c.getByText(/Sky · 70%/).click();
     await c.getByText(/@test/).waitFor();
     assert.equal(await c.evaluate(() => document.body.scrollWidth), 375);
-    await c
-      .getByLabel("Status", { exact: true })
-      .selectOption({ label: "With contact" });
+    await c.getByRole("combobox", { name: "Status" }).click();
+    await c.getByRole("option", { name: "With contact" }).click();
     assert.equal(await c.locator("details").count(), 1);
     const token = await c.evaluate(() => localStorage.creator);
     const d = await api("dashboard", {}, 200, token);
     assert.equal(d.responses.length, 2);
     assert.equal(d.responses.filter((r) => r.matched).length, 1);
-    assert.match(d.responses.find((r) => r.matched).contact, /@test/);
+    assert.match(
+      d.responses.find((r) => r.matched).contact,
+      /Telegram · @test/,
+    );
     const other = crypto.randomUUID();
     assert.equal((await api("dashboard", {}, 200, other)).responses.length, 0);
     await api("delete", { id }, 200, other);

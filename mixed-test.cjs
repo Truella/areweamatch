@@ -17,14 +17,46 @@ const root = "http://127.0.0.1:3010";
     await p.locator("[type=checkbox]").last().check();
     await click("Save profile");
     await click("+ New quiz");
+    const bank = p.getByRole("combobox", { name: "Question bank" });
+    await bank.click();
+    await p.getByRole("listbox").waitFor();
+    await p.locator('[role="option"]:focus').waitFor();
+    await p.keyboard.press("End");
+    await p
+      .locator('[role="option"]:focus')
+      .filter({ hasText: /relationship/ })
+      .waitFor();
+    await p.keyboard.press("Enter");
+    await p.locator("#item10").waitFor();
+    assert.match(
+      await p.locator("#item10 input").first().inputValue(),
+      /relationship/,
+    );
+    await p.locator("#item10").getByText("Remove").click();
     await click("Sharing and colors");
+    const color = p.getByRole("combobox", { name: "Color" });
+    await color.click();
+    await p.getByRole("option", { name: "Lavender" }).click();
+    assert.equal(
+      await p.locator("main").getAttribute("data-theme"),
+      "Lavender",
+    );
+    await color.press("Enter");
+    await p.keyboard.press("Escape");
+    await p.getByRole("listbox").waitFor({ state: "hidden" });
     await p.getByPlaceholder("e.g. sam-weekend").fill(handle);
     await p.getByLabel("List on my public profile").check();
     for (let i = 0; i < 8; i++)
       await p.getByText("Remove", { exact: true }).last().click();
-    await p.getByLabel("Format for question 1").selectOption("multi");
+    await p
+      .getByRole("combobox", { name: "Format for question 1", exact: true })
+      .click();
+    await p.getByRole("option", { name: "Checkboxes" }).click();
     await p.locator("#item0 input[type=checkbox]").nth(1).check();
-    await p.getByLabel("Format for question 2").selectOption("scale");
+    await p
+      .getByRole("combobox", { name: "Format for question 2", exact: true })
+      .click();
+    await p.getByRole("option", { name: "Scale · 1 to 5" }).click();
     await click("Publish quiz");
     await click("QR code");
     await p.getByText(/Download QR/).waitFor();

@@ -570,11 +570,6 @@ details strong {
   .dashboard .grid {
     margin: 16px auto;
   }
-  .dashboard fieldset > select {
-    max-width: 48%;
-    padding: 10px;
-    font-size: 14px;
-  }
   .publish b {
     font-size: 13px;
   }
@@ -936,4 +931,159 @@ header nav a:hover,
 .editor .icons {
   flex-wrap: wrap;
   justify-content: center;
+}
+
+.menuTrigger,
+.menuPanel {
+  --accent: var(--tone, #ba244c);
+  --tint: var(--wash, #ffedf0);
+  font:
+    600 15px/1.35 Arial,
+    sans-serif;
+  color: #341c2b;
+}
+.menuTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  vertical-align: middle;
+  gap: 14px;
+  padding: 10px 14px 10px 17px;
+  border-radius: 18px;
+  min-height: 46px;
+  min-width: 82px;
+  max-width: 100%;
+  text-align: left;
+  box-shadow: 0 2px 0 #54213308;
+}
+.menuTrigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menuTrigger svg {
+  color: var(--accent);
+  flex: none;
+  transition: transform 0.18s;
+}
+.menuTrigger:is(:hover, :focus-visible, [data-state="open"]) {
+  transform: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.menuTrigger[data-state="open"] svg {
+  transform: rotate(180deg);
+}
+.menuTrigger:focus-visible {
+  outline-color: var(--accent);
+}
+.menuPanel {
+  z-index: 100;
+  background: #fffefd;
+  border-radius: 20px;
+  box-shadow:
+    0 12px 34px #391f3124,
+    0 2px 5px #391f3109;
+  border: 1px solid #ead9d7;
+  padding: 6px;
+  width: max-content;
+  min-width: var(--radix-select-trigger-width);
+  max-width: min(
+    300px,
+    var(--radix-select-content-available-width),
+    calc(100vw - 24px)
+  );
+  max-height: min(330px, var(--radix-select-content-available-height));
+  overflow: hidden;
+  transform-origin: var(--radix-select-content-transform-origin);
+}
+.menuPanel.wide {
+  width: min(350px, calc(100vw - 24px));
+  max-width: var(--radix-select-content-available-width);
+}
+.menuPanel [data-radix-select-viewport] {
+  overscroll-behavior: contain;
+}
+.menuItem {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  outline: none;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.menuItem > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.menuItem[data-state="checked"] {
+  color: var(--accent);
+  font-weight: bold;
+}
+.menuItem[data-highlighted] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.swatch {
+  display: inline-block;
+  vertical-align: -2px;
+  width: 15px;
+  height: 15px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--tone, #cc2852);
+  box-shadow: 0 0 0 3px var(--wash, #ffedf0);
+}
+.filters {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 18px;
+}
+.filters .menuTrigger {
+  min-width: 0;
+  margin: 0;
+}
+#responses .menuTrigger {
+  max-width: min(340px, 100%);
+  margin-right: 0;
+}
+.result .menuTrigger {
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .filters .menuTrigger {
+    flex: 1;
+    gap: 6px;
+    font-size: 14px;
+    padding: 9px 12px;
+  }
+  #responses .menuTrigger {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menuPanel {
+    animation: menuOpen 0.15s ease-out;
+  }
+  @keyframes menuOpen {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+}
+.menuScroll {
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 9px;
+  justify-content: center;
+  align-items: center;
+  font-size: 20px;
+  height: 24px;
+  flex-shrink: 0;
 }

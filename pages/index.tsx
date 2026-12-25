@@ -1,3 +1,4 @@
+import { Dropdown, ThemedMain } from "../components/Dropdown";
 import { AgeCheck, ProfileEditor, ProfileView } from "../components/Profile";
 import {
   Answer,
@@ -335,6 +336,12 @@ export default function Home({
       go("result");
       localStorage.setItem("receipt:" + invite(), JSON.stringify(d));
     });
+  const menuTheme =
+    (screen === "builder"
+      ? draft.theme
+      : screen === "result"
+        ? result.theme
+        : guest.theme) || "Rose";
   const face = (s: string) =>
     s?.startsWith("https://") ? <img className="face" src={s} alt="" /> : s;
   return (
@@ -394,16 +401,7 @@ export default function Home({
           <a href="/classic.html">Classic quiz</a>
         )}
       </header>
-      <main
-        className={screen}
-        data-theme={
-          screen === "builder"
-            ? draft.theme
-            : screen === "result"
-              ? result.theme
-              : guest.theme
-        }
-      >
+      <ThemedMain className={screen} theme={menuTheme} disabled={busy}>
         {demo && (
           <small>Local demo · This browser only · Use sample data</small>
         )}
@@ -814,18 +812,19 @@ export default function Home({
                 >
                   Refresh
                 </button>
-                <select
-                  aria-label="Quiz"
-                  value={selected}
-                  onChange={(e) => pick(e.target.value)}
-                >
-                  <option value="">All quizzes</option>
-                  {quizzes.map((q: any) => (
-                    <option key={q.id} value={q.id}>
-                      {q.spec.title}
-                    </option>
-                  ))}
-                </select>
+                <Dropdown
+                  label="Quiz"
+                  wide
+                  value={selected || "all"}
+                  onChange={(v) => pick(v === "all" ? "" : v)}
+                  options={[
+                    { value: "all", text: "All quizzes" },
+                    ...quizzes.map((q: any) => ({
+                      value: q.id,
+                      text: q.spec.title,
+                    })),
+                  ]}
+                />
               </div>
               <p className="sync">
                 {stale
@@ -856,23 +855,20 @@ export default function Home({
                   </div>
                 ))}
               </div>
-              <select
-                aria-label="Status"
-                value={filter}
-                onChange={(e) => filterBy(e.target.value)}
-              >
-                {["All", "Matched", "Didn’t match", "With contact"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Sort"
-                value={order}
-                onChange={(e) => sort(e.target.value)}
-              >
-                <option>Newest</option>
-                <option>Highest score</option>
-              </select>
+              <div className="filters">
+                <Dropdown
+                  label="Status"
+                  value={filter}
+                  onChange={filterBy}
+                  options={["All", "Matched", "Didn’t match", "With contact"]}
+                />
+                <Dropdown
+                  label="Sort"
+                  value={order}
+                  onChange={sort}
+                  options={["Newest", "Highest score"]}
+                />
+              </div>
               {!visible.length && (
                 <div className="empty">
                   {rows.length
@@ -960,10 +956,17 @@ export default function Home({
             >
               <h2>{draft.id ? "Edit quiz" : "Make it yours"}</h2>
               {!draft.id && (
-                <select
-                  aria-label="Start from template"
+                <Dropdown
+                  label="Start from template"
+                  placeholder="Start from a template"
                   value=""
-                  onChange={(e) => {
+                  options={[
+                    "Quick chemistry",
+                    "Travel buddies",
+                    "Everyday life",
+                    "All ten",
+                  ]}
+                  onChange={(value) => {
                     const templates: Record<string, number[]> = {
                       "Quick chemistry": [0, 2, 7, 9],
                       "Travel buddies": [1, 4, 6, 8],
@@ -977,24 +980,10 @@ export default function Home({
                     )
                       edit({
                         ...draft,
-                        items: templates[e.target.value].map((i) =>
-                          item(questions[i]),
-                        ),
+                        items: templates[value].map((i) => item(questions[i])),
                       });
                   }}
-                >
-                  <option disabled value="">
-                    Start from a template
-                  </option>
-                  {[
-                    "Quick chemistry",
-                    "Travel buddies",
-                    "Everyday life",
-                    "All ten",
-                  ].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
+                />
               )}
 
               <label>
@@ -1065,14 +1054,13 @@ export default function Home({
                 )}
                 <label>
                   Color{" "}
-                  <select
+                  <Dropdown
+                    label="Color"
+                    swatches
                     value={draft.theme || "Rose"}
-                    onChange={(e) => edit({ ...draft, theme: e.target.value })}
-                  >
-                    {themes.map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
+                    options={themes}
+                    onChange={(theme) => edit({ ...draft, theme })}
+                  />
                 </label>
               </details>
               <p>
@@ -1099,11 +1087,11 @@ export default function Home({
                       onChange={(e) => change(i, { prompt: e.target.value })}
                     />
                   </label>
-                  <select
-                    aria-label={"Format for question " + (i + 1)}
+                  <Dropdown
+                    label={"Format for question " + (i + 1)}
                     value={q.kind || "single"}
-                    onChange={(e) => {
-                      const kind = e.target.value;
+                    onChange={(value) => {
+                      const kind = value;
                       change(i, {
                         kind,
                         key: kind === "multi" ? [0] : kind === "scale" ? 2 : 0,
@@ -1115,11 +1103,12 @@ export default function Home({
                               : q.options,
                       });
                     }}
-                  >
-                    <option value="single">Single choice</option>
-                    <option value="multi">Checkboxes</option>
-                    <option value="scale">Scale · 1 to 5</option>
-                  </select>
+                    options={[
+                      { value: "single", text: "Single choice" },
+                      { value: "multi", text: "Checkboxes" },
+                      { value: "scale", text: "Scale · 1 to 5" },
+                    ]}
+                  />
                   {q.kind === "multi" && (
                     <p className="hint">
                       Tick all your preferences. Shared picks earn partial
@@ -1179,14 +1168,12 @@ export default function Home({
                     ))
                   )}
                   Weight{" "}
-                  <select
-                    value={q.weight}
-                    onChange={(e) => change(i, { weight: +e.target.value })}
-                  >
-                    {[1, 2, 3].map((w) => (
-                      <option key={w}>{w}</option>
-                    ))}
-                  </select>
+                  <Dropdown
+                    label={"Weight for question " + (i + 1)}
+                    value={String(q.weight)}
+                    options={["1", "2", "3"]}
+                    onChange={(value) => change(i, { weight: +value })}
+                  />
                   <button
                     type="button"
                     onClick={() =>
@@ -1204,28 +1191,22 @@ export default function Home({
               ))}
               {draft.items.length < 50 && (
                 <>
-                  <select
+                  <Dropdown
+                    label="Question bank"
+                    wide
+                    placeholder="Add from question bank"
                     value=""
-                    aria-label="Question bank"
-                    onChange={(e) =>
+                    options={questions.map(([text], i) => ({
+                      text,
+                      value: String(i),
+                    }))}
+                    onChange={(v) =>
                       edit({
                         ...draft,
-                        items: [
-                          ...draft.items,
-                          item(questions[+e.target.value]),
-                        ],
+                        items: [...draft.items, item(questions[+v])],
                       })
                     }
-                  >
-                    <option disabled value="">
-                      Add from question bank
-                    </option>
-                    {questions.map(([p], i) => (
-                      <option value={i} key={i}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   <button
                     type="button"
                     onClick={() =>
@@ -1416,8 +1397,11 @@ export default function Home({
                   })}
                 >
                   <p>Want to stay in touch? This is optional.</p>
-                  <select name="network">
-                    {[
+                  <Dropdown
+                    label="Contact method"
+                    name="network"
+                    defaultValue="Instagram"
+                    options={[
                       "Instagram",
                       "Snapchat",
                       "TikTok",
@@ -1427,10 +1411,8 @@ export default function Home({
                       "Email",
                       "Phone",
                       "Other",
-                    ].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
+                    ]}
+                  />
                   <input
                     name="handle"
                     required
@@ -1475,7 +1457,7 @@ export default function Home({
             </article>
           )}
         </fieldset>
-      </main>
+      </ThemedMain>
       <footer>
         <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>
       </footer>
