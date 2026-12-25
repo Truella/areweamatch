@@ -676,3 +676,264 @@ footer a,
 :is([data-theme="Sage"], [data-theme="Lavender"]) :is(input, progress) {
   accent-color: var(--tone);
 }
+header nav,
+.icons,
+.saveRow,
+.picker,
+.overview,
+.welcome {
+  display: flex;
+  align-items: center;
+}
+header nav {
+  border-radius: 32px;
+  background: #f5e9e2;
+  padding: 4px;
+  font-size: 15px;
+}
+header nav a {
+  padding: 9px 18px;
+  border-radius: 30px;
+  color: var(--muted);
+}
+header nav a[aria-current] {
+  background: white;
+  color: var(--berry);
+  box-shadow: 0 2px 6px #49202c16;
+}
+header nav a:hover,
+.handle,
+.visibility a,
+.saveRow a {
+  color: var(--berry);
+}
+.dashboard .workspaceTitle h2 {
+  font-size: clamp(36px, 5vw, 52px);
+  margin: 6px 0;
+}
+.workspaceTitle {
+  margin: 16px 0 24px;
+}
+.overview,
+.welcome,
+.visibility {
+  background: #fbe8e2;
+  border-radius: 24px;
+}
+.overview {
+  margin-bottom: 24px;
+  padding: 20px 0;
+}
+.overview > * {
+  flex: 1;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 500;
+}
+.overview > * + * {
+  border-left: 1px solid #decacb;
+}
+.overview b {
+  font: bold 36px Georgia;
+  display: block;
+}
+.overview a:hover {
+  color: var(--berry);
+}
+.welcome {
+  padding: 28px;
+  gap: 32px;
+  justify-content: center;
+}
+.welcome img {
+  width: 32%;
+  max-width: 240px;
+}
+.welcome p {
+  max-width: 420px;
+}
+.identity {
+  padding: 0;
+  overflow: hidden;
+}
+.cover {
+  height: 132px;
+  background: linear-gradient(110deg, #ffd4dc, #ffeada);
+  display: flex;
+  justify-content: flex-end;
+}
+.cover img {
+  height: 100%;
+  padding: 12px 7%;
+}
+.inset {
+  padding: 0 clamp(18px, 5vw, 36px) 24px;
+}
+.inset .bar:first-child {
+  align-items: flex-end;
+  margin-top: -42px;
+  margin-bottom: 26px;
+}
+.portrait {
+  width: 104px;
+  height: 104px;
+  background: #fff4eb;
+  border: 5px solid white;
+  box-shadow: 0 2px 6px #391f3112;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 52px;
+  flex: none;
+}
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.identity h2,
+.editor h2 {
+  margin: 8px 0;
+  font-size: 36px;
+}
+.identity p {
+  white-space: pre-line;
+}
+.visibility {
+  padding: 20px;
+  background: #fff7f3;
+}
+.visibility h3 {
+  font-size: 23px;
+  margin: 0;
+}
+.visibility p {
+  margin: 9px 0;
+}
+.accountActions {
+  font-size: 14px;
+  margin-top: 18px;
+  color: var(--muted);
+}
+.picker {
+  gap: 18px;
+  background: #fff7f3;
+  padding: 16px;
+  border-radius: 18px;
+}
+.picker .portrait {
+  width: 76px;
+  height: 76px;
+  font-size: 36px;
+}
+.profile .icons button {
+  font-size: 21px;
+  margin: 4px 3px 0 0;
+  padding: 5px;
+  width: 44px;
+}
+.editor textarea {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #decacb;
+  border-radius: 12px;
+  margin-top: 7px;
+  resize: vertical;
+  outline-color: var(--berry);
+}
+.editor textarea,
+.editor input,
+.hint {
+  font-weight: 400;
+}
+.editor .hint {
+  font-size: 14px;
+}
+.editor p.hint {
+  margin-top: -8px;
+}
+.age {
+  padding: 14px;
+  border-radius: 12px;
+  background: #fff6f4;
+  border: 1px solid #efddd8;
+}
+.age:has(:checked) {
+  background: #eaf6ef;
+  color: #21523c;
+  border-color: #b7decb;
+}
+.saveRow {
+  gap: 24px;
+}
+.saveRow button.primary {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  header:has(nav) {
+    flex-direction: column;
+    padding: 18px 5%;
+    gap: 16px;
+  }
+  header nav {
+    width: 100%;
+  }
+  header nav a {
+    flex: 1;
+    text-align: center;
+    padding: 9px;
+  }
+  .dashboard .workspaceTitle h2 {
+    font-size: 32px;
+  }
+  .workspaceTitle button,
+  .inset .primary {
+    font-size: 14px;
+    padding: 13px 16px;
+  }
+  .overview > * {
+    font-size: 12px;
+  }
+  .overview b {
+    font-size: 28px;
+  }
+  .welcome {
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+  }
+  .welcome img {
+    width: 65%;
+  }
+  .picker {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .accountActions button {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .inset .portrait {
+    height: 84px;
+    width: 84px;
+    font-size: 40px;
+  }
+}
+.saveRow a {
+  white-space: nowrap;
+  flex: none;
+  padding: 12px 0;
+}
+.saveRow button.primary {
+  flex: 1;
+  min-width: 0;
+}
+.editor .icons {
+  flex-wrap: wrap;
+  justify-content: center;
+}

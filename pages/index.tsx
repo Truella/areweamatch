@@ -1,3 +1,4 @@
+import { AgeCheck, ProfileEditor, ProfileView } from "../components/Profile";
 import {
   Answer,
   agreement,
@@ -76,7 +77,9 @@ export default function Home({
     [selected, pick] = useState(""),
     [order, sort] = useState("Newest"),
     [notice, notify] = useState(""),
-    [avatar, photo] = useState("🍒");
+    [accountScope, scope] = useState(""),
+    [guestConsent, consent] = useState(false),
+    [ageConfirmed, confirmAge] = useState(false);
   const [pending, label] = useState(""),
     [stale, refreshFailed] = useState(false);
   useEffect(() => {
@@ -97,7 +100,9 @@ export default function Home({
   async function call(op: string, payload: any = {}, background = false) {
     const messages: Record<string, string> = {
       open: "Opening invitation…",
-      dashboard: "Loading your dashboard…",
+      dashboard: location.pathname.startsWith("/profile")
+        ? "Loading your profile…"
+        : "Loading your dashboard…",
       answer: "Calculating your match…",
       save: "Saving quiz…",
       profile: "Saving profile…",
@@ -192,8 +197,16 @@ export default function Home({
     const d = await call("dashboard");
     refreshFailed(false);
     store(d);
-    photo(d.profile?.photo || "🍒");
-    go(d.profile ? "dashboard" : "profile");
+    if (!d.profile) {
+      const uid = demo
+        ? localStorage.creator
+        : (await auth?.auth.getSession())?.data.session?.user.id;
+      scope("creator:" + uid);
+      return go("profile");
+    }
+    if (location.pathname === "/profile/edit") return go("profile");
+    if (location.pathname === "/profile") return go("account");
+    go("dashboard");
   }
   useEffect(() => {
     if (started.current) return;
@@ -228,7 +241,7 @@ export default function Home({
           : (await auth?.auth.getSession())?.data.session
       )
         return dashboard();
-      go("home");
+      go(location.pathname.startsWith("/profile") ? "login" : "home");
     });
   }, []);
   useEffect(() => {
@@ -273,11 +286,6 @@ export default function Home({
       }
       go("login");
     });
-  const adult = (
-    <label className="check">
-      <input type="checkbox" required /> I’m 18 or older
-    </label>
-  );
   const { quizzes, responses, profile } = data;
   const rows = responses.filter((r: any) => !selected || selected === r.quiz),
     matches = rows.filter((r: any) => r.matched).length;
@@ -316,8 +324,8 @@ export default function Home({
         nickname,
         revision: guest.revision,
         answers: list,
-        adult: true,
-        consent: true,
+        adult: ageConfirmed,
+        consent: guestConsent,
       });
       d.theme = guest.theme;
       d.title = guest.title;
@@ -366,7 +374,22 @@ export default function Home({
         {screen === "home" ? (
           <button onClick={start}>Creator sign in</button>
         ) : profile ? (
-          <button onClick={() => go("dashboard")}>Dashboard</button>
+          <nav aria-label="Creator navigation">
+            <a
+              href="/"
+              aria-current={screen === "dashboard" ? "page" : undefined}
+            >
+              Dashboard
+            </a>
+            <a
+              href="/profile"
+              aria-current={
+                ["account", "profile"].includes(screen) ? "page" : undefined
+              }
+            >
+              My profile
+            </a>
+          </nav>
         ) : (
           <a href="/classic.html">Classic quiz</a>
         )}
@@ -537,10 +560,13 @@ export default function Home({
             </article>
           )}
           {screen === "profile" && (
-            <article>
-              <h2>Your public profile</h2>
-              <form
-                onSubmit={form(async (f) => {
+            <ProfileEditor
+              profile={profile}
+              scope={accountScope}
+              demo={demo}
+              alertsEnabled={alertsEnabled}
+              save={(f, avatar) =>
+                run(async () => {
                   let value = avatar;
                   const file = f.get("image") as File;
                   if (!demo && auth && file?.size) {
@@ -562,102 +588,57 @@ export default function Home({
                       : Boolean(profile?.alerts),
                     bio: f.get("bio"),
                     photo: value,
-                    adult: true,
+                    adult: f.has("adult"),
                   });
+
+                  if (profile) {
+                    location.replace("/profile");
+                    return;
+                  }
+                  sessionStorage.removeItem("age-confirmed:" + accountScope);
+                  if (location.pathname !== "/") {
+                    location.replace("/");
+                    return;
+                  }
                   await dashboard();
-                })}
-              >
-                <label>
-                  Display name
-                  <input
-                    name="name"
-                    defaultValue={profile?.name}
-                    required
-                    maxLength={40}
-                  />
-                </label>
-                <label>
-                  Public handle (optional)
-                  <input
-                    name="handle"
-                    defaultValue={profile?.handle || ""}
-                    pattern="[a-z0-9][a-z0-9\-]{2,39}"
-                    placeholder="e.g. sam-lee"
-                    maxLength={40}
-                  />
-                </label>
-                <p className="hint">
-                  Creates a public page at /u/your-handle. Use 3–40 lowercase
-                  letters, numbers or hyphens. Only quizzes you mark for listing
-                  will appear.
-                </p>
-                {alertsEnabled && (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      defaultChecked={profile?.alerts}
-                      name="alerts"
-                    />
-                    Email me about matches (at most once every 15 minutes)
-                  </label>
-                )}
-                <label>
-                  Short bio
-                  <input
-                    name="bio"
-                    defaultValue={profile?.bio}
-                    maxLength={180}
-                  />
-                </label>
-                {["🍒", "🌻", "🌙", "🪴"].map((a) => (
-                  <button
-                    type="button"
-                    key={a}
-                    aria-pressed={a === avatar}
-                    onClick={() => photo(a)}
-                  >
-                    {a}
-                  </button>
-                ))}
-                {!demo && (
-                  <label>
-                    Public photo
-                    <input
-                      type="file"
-                      name="image"
-                      accept="image/png,image/jpeg,image/webp"
-                    />
-                  </label>
-                )}
-                {adult}
-                <button className="primary">Save profile</button>
-              </form>
-            </article>
+                  notify(
+                    "Profile saved. You’re ready to create your first quiz.",
+                  );
+                })
+              }
+            />
+          )}
+          {screen === "account" && (
+            <ProfileView
+              profile={profile}
+              demo={demo}
+              signOut={() =>
+                run(async () => {
+                  if (demo) {
+                    if (
+                      !confirm(
+                        "Resetting access disconnects this browser from your demo quizzes. Continue?",
+                      )
+                    )
+                      return;
+                    delete localStorage.creator;
+                  } else {
+                    const result = await auth?.auth.signOut();
+                    if (result?.error)
+                      throw Error("Sign out failed. Try again.");
+                  }
+                  location.replace("/");
+                })
+              }
+            />
           )}
           {screen === "dashboard" && (
             <>
-              <div className="bar">
-                <h2>
-                  {face(profile.photo)} {profile.name}
-                </h2>
-                <button onClick={() => go("profile")}>Edit profile</button>
-                <button
-                  onClick={() =>
-                    run(async () => {
-                      if (demo) delete localStorage.creator;
-                      else await auth?.auth.signOut();
-                      location.href = "/";
-                    })
-                  }
-                >
-                  {demo ? "Reset demo access" : "Sign out"}
-                </button>
-              </div>
-              <div className="bar">
-                <h3>My quizzes</h3>
-                {profile.handle && (
-                  <a href={"/u/" + profile.handle}>View public profile →</a>
-                )}
+              <div className="bar workspaceTitle">
+                <div>
+                  <small>Dashboard</small>
+                  <h2>My quizzes</h2>
+                </div>
                 <button
                   className="primary"
                   onClick={() => {
@@ -669,7 +650,43 @@ export default function Home({
                 </button>
               </div>
               {!quizzes.length && (
-                <p>Start with ten ready-made questions or write your own.</p>
+                <section className="welcome">
+                  <img src="/hearts.svg" alt="" />
+                  <div>
+                    <h3>Make your first quiz</h3>
+                    <p>
+                      Start with ten ready-made questions or write your own.
+                      Publish your quiz to get a link you can share.
+                    </p>
+                  </div>
+                </section>
+              )}
+              {quizzes.length > 0 && (
+                <div className="overview">
+                  <span>
+                    <b>{quizzes.filter((q: any) => q.active).length}</b> Live
+                    quizzes
+                  </span>
+                  <a
+                    href="#responses"
+                    onClick={() => {
+                      pick("");
+                      filterBy("All");
+                    }}
+                  >
+                    <b>{responses.length}</b> Responses ↓
+                  </a>
+                  <a
+                    href="#responses"
+                    onClick={() => {
+                      pick("");
+                      filterBy("Matched");
+                    }}
+                  >
+                    <b>{responses.filter((r: any) => r.matched).length}</b>{" "}
+                    Matched ↓
+                  </a>
+                </div>
               )}
               <div className="cards">
                 {quizzes.map((q: any) => (
@@ -1041,7 +1058,10 @@ export default function Home({
                     List on my public profile
                   </label>
                 ) : (
-                  <p>Set a handle in Edit profile to list quizzes publicly.</p>
+                  <p>
+                    Set a handle in My profile → Edit profile to list quizzes
+                    publicly.
+                  </p>
                 )}
                 <label>
                   Color{" "}
@@ -1238,7 +1258,12 @@ export default function Home({
               <p>
                 {guest.items.length} questions · {guest.threshold}% to match
               </p>
-              <form onSubmit={form(async () => go("quiz"))}>
+              <form
+                onSubmit={form(async (f) => {
+                  confirmAge(f.has("adult"));
+                  go("quiz");
+                })}
+              >
                 <label>
                   Nickname
                   <input
@@ -1249,10 +1274,16 @@ export default function Home({
                     onChange={(e) => name(e.target.value)}
                   />
                 </label>
-                {adult}
+                <AgeCheck scope={"guest:" + invite()} />
                 <label className="check">
-                  <input type="checkbox" required /> Share my nickname, answers
-                  and score with the creator when I finish.
+                  <input
+                    type="checkbox"
+                    required
+                    checked={guestConsent}
+                    onChange={(e) => consent(e.target.checked)}
+                  />{" "}
+                  Share my nickname, answers and score with the creator when I
+                  finish.
                 </label>
                 <button className="primary">Start quiz →</button>
               </form>
@@ -1373,8 +1404,8 @@ export default function Home({
                         String(f.get("handle")).trim() +
                         " " +
                         f.get("message"),
-                      adult: true,
-                      consent: true,
+                      adult: f.has("contactConsent"),
+                      consent: f.has("contactConsent"),
                     });
                     const updated = { ...result, sent: true };
                     reveal(updated);
@@ -1413,8 +1444,8 @@ export default function Home({
                     placeholder="Optional message"
                   />
                   <label className="check">
-                    <input required type="checkbox" /> I’m 18+ and agree to
-                    share these details with the creator.
+                    <input name="contactConsent" required type="checkbox" /> I’m
+                    18+ and agree to share these details with the creator.
                   </label>
                   <button className="primary">Share contact</button>
                 </form>

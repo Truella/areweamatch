@@ -82,7 +82,7 @@ async function api(op, body = {}, status = 200, token = "") {
     }
     await c.setViewportSize({ width: 375, height: 812 });
     await c.getByText("Refresh", { exact: true }).click();
-    await c.getByText("2 responses ↓").click();
+    await c.locator(".quizCard").getByText("2 responses ↓").click();
     await c.getByText(/Sky · 70%/).click();
     await c.getByText(/@test/).waitFor();
     assert.equal(await c.evaluate(() => document.body.scrollWidth), 375);

@@ -6,7 +6,7 @@ The creator app is for adults 18 and older. Participants confirm their own age. 
 
 ## How it works
 
-1. **Create a profile.** Choose a display name, bio, and avatar. Guests see these when they open your quiz.
+1. **Create a profile.** Choose a display name, bio, and avatar. Use **My profile** (`/profile`) to review your details and **Edit profile** (`/profile/edit`) to change them. Saving a profile requires an 18+ declaration, so the editor restores it for existing profiles. Guest age confirmation lasts for the quiz in the current browser tab. Answer and contact sharing require separate consent. Guests see these when they open your quiz.
 2. **Build a quiz.** Start with ten questions about topics like travel, communication, and relationships, or write your own. Each quiz can have 1–50 questions using any combination of single choice, checkboxes and 1–5 scales. Pick your preferred answer(s) and give each question a weight of 1, 2, or 3.
 3. **Set the match threshold.** Choose 1–100%. The default is 70%. Publish the quiz and copy its link, or use Share on supported devices. Anyone with the link can open a live quiz. You can edit, pause, reopen, or delete it later.
 4. **Collect responses.** Guests enter a nickname and agree to share their answers and score with you. The server calculates the result. Only guests who match can submit contact details, and sharing requires separate consent.
@@ -58,6 +58,7 @@ Run the browser tests in another terminal with the demo running on port 3010. Bo
 | Command | What it checks |
 | --- | --- |
 | `node --test data-api.test.mjs` | Function permissions, stale revisions and mocked Supabase requests (no server needed) |
+| `node profile-test.cjs` | Profile navigation, age checks, edits, cancellation and guest consent |
 | `node mixed-test.cjs` | Mixed scoring, sharing, result download and duplicate checks |
 | `npm test` | Creator setup, mobile guest submissions, threshold behavior, contact restrictions, creator isolation, withdrawal, and pausing |
 | `node test.cjs` | Both participants see a 70% result in the classic quiz |
