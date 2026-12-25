@@ -106,3 +106,23 @@ test("hosted adapter sends an authenticated RPC and sanitizes errors", async (t)
     message: "Data API failed",
   });
 });
+test("hosted leaderboard only requests public scores for the current quiz and board", async (t) => {
+  process.env.LOCAL_DEMO = "0";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
+  process.env.SUPABASE_SECRET_KEY = "sb_secret_test";
+  const { query } = await import("./lib/db.ts");
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const request = new Request(input, init);
+    const { pathname, searchParams: params } = new URL(request.url);
+    assert.equal(pathname, "/rest/v1/responses");
+    assert.equal(params.get("select"), "nickname,score");
+    assert.equal(params.get("answers->>board"), "eq.current");
+    assert.equal(params.get("quiz"), "eq.test");
+    assert.equal(params.get("limit"), "10");
+    return Response.json([]);
+  });
+  assert.deepEqual(
+    await query("leaders", { id: "test", board: "current" }),
+    [],
+  );
+});

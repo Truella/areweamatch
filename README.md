@@ -4,6 +4,14 @@ Create a compatibility quiz, share one link with multiple people, and see who ma
 
 The creator app is for adults 18 and older. Participants confirm their own age. Scores describe how often answers agree and are intended for fun.
 
+## Choose a mode in New quiz
+
+- **Dating** compares preferences using the original question bank. Existing quizzes stay in this mode.
+- **Friendship** compares social habits, communication and hangout preferences. Both compatibility modes award partial credit.
+- **Bestie challenge** asks friends to guess your answers. Only an exact answer earns that question’s weight, including exact checkbox sets and scale values. Reaching the target counts as a match on the dashboard.
+
+Bestie creators can enable a top 10 leaderboard. Only respondents who opt in can appear. Anyone with the invitation link can access the ranked nicknames and percentages. Ties share rank, with earlier submissions filling the ten available places first. Saving changes starts a new board. Old scores remain in the private dashboard. Withdrawing removes a response from rankings.
+
 ## How it works
 
 1. **Create a profile.** Choose a display name, bio, and avatar. Use **My profile** (`/profile`) to review your details and **Edit profile** (`/profile/edit`) to change them. Saving a profile requires an 18+ declaration, so the editor restores it for existing profiles. Guest age confirmation lasts for the quiz in the current browser tab. Answer and contact sharing require separate consent. Guests see these when they open your quiz.
@@ -14,7 +22,7 @@ The creator app is for adults 18 and older. Participants confirm their own age. 
 
 ### How scoring works
 
-Single choice scores an exact match. Checkboxes score shared selections divided by all distinct selections. On a scale, each step apart reduces credit by 25 percentage points. The server divides the sum of weighted credits by the total question weight, multiplies by 100, and rounds to the nearest whole percent. A score equal to the threshold counts as a match.
+For Dating and Friendship, single choice scores an exact match. Checkboxes score shared selections divided by all distinct selections. On a scale, each step apart reduces credit by 25 percentage points. The server divides the sum of weighted credits by the total question weight, multiplies by 100, and rounds to the nearest whole percent. A score equal to the threshold counts as a match.
 
 For example, if three questions have weights **3, 2, and 1** and a guest agrees on the first and third, they earn 4 of 6 points. Their score is **67%**, below the default 70% threshold.
 
@@ -59,6 +67,7 @@ Run the browser tests in another terminal with the demo running on port 3010. Bo
 | --- | --- |
 | `node --test data-api.test.mjs` | Function permissions, stale revisions and mocked Supabase requests (no server needed) |
 | `node profile-test.cjs` | Profile navigation, age checks, edits, cancellation and guest consent |
+| `node friendship-test.cjs` | Mode selection, exact guesses, ranking and withdrawal |
 | `node mixed-test.cjs` | Mixed scoring, sharing, result download and duplicate checks |
 | `npm test` | Creator setup, mobile guest submissions, threshold behavior, contact restrictions, creator isolation, withdrawal, and pausing |
 | `node test.cjs` | Both participants see a 70% result in the classic quiz |

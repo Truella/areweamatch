@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "node:fs";
 
 type Action =
+  | "leaders"
   | "directory"
   | "preview"
   | "dashboard"
@@ -44,12 +45,19 @@ async function local(): Promise<Query> {
   for (const file of ["001_social", "003_data_api", "004_sharing"])
     await db.exec(readFileSync("supabase/migrations/" + file + ".sql", "utf8"));
   return async (action, payload) =>
-    (
-      await db.query<{ result: unknown }>(
-        `select public.${rpc(action)}($1,$2::jsonb) as result`,
-        [action, JSON.stringify(payload)],
-      )
-    ).rows[0].result;
+    action === "leaders"
+      ? (
+          await db.query(
+            "select nickname,score from public.responses where quiz=$1 and answers->>'board'=$2 order by score desc, created asc limit 10",
+            [payload.id, payload.board],
+          )
+        ).rows
+      : (
+          await db.query<{ result: unknown }>(
+            `select public.${rpc(action)}($1,$2::jsonb) as result`,
+            [action, JSON.stringify(payload)],
+          )
+        ).rows[0].result;
 }
 const cache = globalThis as typeof globalThis & { quizLocal?: Promise<Query> };
 export function required(name: string) {
@@ -64,6 +72,18 @@ export const query: Query = async (action, payload) => {
   if (demo) return (await (cache.quizLocal ??= local()))(action, payload);
   // This client must never receive the guest or creator session.
   const admin = serviceClient();
+  if (action === "leaders") {
+    const { data, error } = await admin
+      .from("responses")
+      .select("nickname,score")
+      .eq("quiz", String(payload.id))
+      .eq("answers->>board", String(payload.board))
+      .order("score", { ascending: false })
+      .order("created")
+      .limit(10);
+    if (error) throw error;
+    return data;
+  }
   let response = await admin.rpc(rpc(action), { action, payload });
   // Continue serving existing invitations during the migration 004 rollout.
   if (

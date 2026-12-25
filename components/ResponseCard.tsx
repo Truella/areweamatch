@@ -1,3 +1,4 @@
+import { modeInfo } from "../lib/modes";
 import { useState } from "react";
 import { destination, networks, readContact } from "../lib/contact";
 import { agreement, display } from "../lib/formats";
@@ -99,13 +100,19 @@ export function ResponseCard({
         <span className="percentage">{r.score}%</span>
         <span className="responseBadges">
           <span className={r.matched ? "live" : "paused"}>
-            {r.matched ? "Matched" : "Didn’t match"}
+            {r.snapshot.mode === "bestie"
+              ? r.matched
+                ? "Target reached"
+                : "Below target"
+              : r.matched
+                ? "Matched"
+                : "Didn’t match"}
           </span>
           {r.contact && <span>Contact shared</span>}
         </span>
       </summary>
       <div className="responseMeta">
-        {r.snapshot.title}
+        {modeInfo(r.snapshot.mode).label} · {r.snapshot.title}
         <time dateTime={r.created}>
           {new Date(r.created).toLocaleString(undefined, {
             dateStyle: "medium",

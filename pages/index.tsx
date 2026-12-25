@@ -1,3 +1,5 @@
+import { modes, Mode, modeInfo, outcome } from "../lib/modes";
+import { Leaderboard } from "../components/Leaderboard";
 import { ResponseCard, ContactFields } from "../components/ResponseCard";
 import { Dropdown, ThemedMain } from "../components/Dropdown";
 import { AgeCheck, ProfileEditor, ProfileView } from "../components/Profile";
@@ -20,11 +22,13 @@ const auth = url && key ? createClient(url, key) : null;
 function item([prompt, ...options]: string[]) {
   return { prompt, options, key: 0, weight: 1 };
 }
-const fresh = () => ({
-  title: "Are we a match?",
+const fresh = (mode: Mode = "dating") => ({
+  mode,
+  theme: modes[mode].theme,
+  title: modes[mode].title,
   description: "",
   threshold: 70,
-  items: questions.map(item),
+  items: modes[mode].bank.map(item),
 });
 export async function getServerSideProps({ params, query: qs }: any) {
   const slug = params?.slug;
@@ -103,7 +107,7 @@ export default function Home({
       dashboard: location.pathname.startsWith("/profile")
         ? "Loading your profile…"
         : "Loading your dashboard…",
-      answer: "Calculating your match…",
+      answer: "Calculating your score…",
       save: "Saving quiz…",
       profile: "Saving profile…",
       contact: "Sharing contact…",
@@ -310,6 +314,11 @@ export default function Home({
         j === i ? { ...x, ...attrs } : x,
       ),
     });
+  const [boardId, showBoard] = useState("");
+  const [ranked, rank] = useState(false);
+  const bank = modeInfo(draft.mode).bank;
+  const challenge = draft.mode === "bestie";
+  const guestChallenge = guest.mode === "bestie";
   const current = guest.items?.[index];
   const picks = Array.isArray(answers[index])
     ? (answers[index] as number[])
@@ -325,6 +334,7 @@ export default function Home({
       localStorage.setItem(subKey, submission);
       const d = await call("answer", {
         submission,
+        ranked,
         id: invite(),
         nickname,
         revision: guest.revision,
@@ -332,6 +342,9 @@ export default function Home({
         adult: ageConfirmed,
         consent: guestConsent,
       });
+      d.mode = guest.mode;
+      d.revision = guest.revision;
+      d.leaderboard = guest.leaderboard;
       d.theme = guest.theme;
       d.title = guest.title;
       d.name = guest.name;
@@ -460,8 +473,8 @@ export default function Home({
                   <em>wavelength?</em>
                 </h1>
                 <p>
-                  Pick your questions, set your match score and share one link.
-                  See who clicks with you and who wants to stay in touch.
+                  Find a date, meet a potential bestie or challenge friends to
+                  guess your answers. Make a quiz and share one link.
                 </p>
                 <button className="primary" onClick={start}>
                   Create my quiz　→
@@ -698,8 +711,8 @@ export default function Home({
                         {q.active ? "Live" : "Paused"}
                       </small>
                       <span>
-                        {q.spec.items.length} questions · {q.spec.threshold}% to
-                        match
+                        {modeInfo(q.spec.mode).label} · {q.spec.items.length}{" "}
+                        questions · {q.spec.threshold}%
                       </span>
                     </div>
                     <h3>{q.spec.title}</h3>
@@ -764,7 +777,12 @@ export default function Home({
                                 label("Opening share options…");
                                 await navigator.share({
                                   title: q.spec.title,
-                                  text: "Take my quiz — " + q.spec.title,
+                                  text:
+                                    (q.spec.mode === "bestie"
+                                      ? "Think you know me? Try my challenge — "
+                                      : q.spec.mode === "friendship"
+                                        ? "Let’s see how we click as friends — "
+                                        : "Take my quiz — ") + q.spec.title,
                                   url:
                                     location.origin +
                                     quizPath(q.id, q.spec.slug),
@@ -779,10 +797,32 @@ export default function Home({
                     ) : (
                       <p>Publish again to reopen the same link.</p>
                     )}
+                    {q.active && q.spec.board && (
+                      <>
+                        <button
+                          aria-expanded={boardId === q.id}
+                          onClick={() =>
+                            showBoard(boardId === q.id ? "" : q.id)
+                          }
+                        >
+                          {boardId === q.id
+                            ? "Hide leaderboard"
+                            : "View leaderboard"}
+                        </button>
+                        {boardId === q.id && (
+                          <Leaderboard id={q.id} revision={q.revision} />
+                        )}
+                      </>
+                    )}
                     <div className="tools">
                       <button
                         onClick={() => {
-                          edit({ ...q.spec, id: q.id });
+                          edit({
+                            ...q.spec,
+                            mode: q.spec.mode || "dating",
+                            leaderboard: !!q.spec.board,
+                            id: q.id,
+                          });
                           go("builder");
                         }}
                       >
@@ -920,7 +960,54 @@ export default function Home({
               })}
             >
               <h2>{draft.id ? "Edit quiz" : "Make it yours"}</h2>
-              {!draft.id && (
+              {!draft.id ? (
+                <div className="modePicker" role="group" aria-label="Quiz type">
+                  {(Object.keys(modes) as Mode[]).map((mode) => (
+                    <button
+                      type="button"
+                      key={mode}
+                      aria-pressed={mode === draft.mode}
+                      onClick={() => {
+                        if (mode === draft.mode) return;
+                        if (
+                          JSON.stringify(draft) !==
+                            JSON.stringify(fresh(draft.mode)) &&
+                          !confirm(
+                            "Switching quiz type replaces this draft. Continue?",
+                          )
+                        )
+                          return;
+                        edit(fresh(mode));
+                      }}
+                    >
+                      <b>{modes[mode].label}</b>
+                      <span>{modes[mode].intro}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <small>{modeInfo(draft.mode).label}</small>
+              )}
+              {challenge && (
+                <div className="boardSetting">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!!draft.leaderboard}
+                      onChange={(e) =>
+                        edit({ ...draft, leaderboard: e.target.checked })
+                      }
+                    />
+                    Show a top 10 leaderboard
+                  </label>
+                  <p className="hint">
+                    Anyone with the link can see opted-in nicknames and scores.
+                    Saving changes starts a fresh leaderboard. Earlier responses
+                    stay in your dashboard.
+                  </p>
+                </div>
+              )}
+              {!draft.id && draft.mode === "dating" && (
                 <Dropdown
                   label="Start from template"
                   placeholder="Start from a template"
@@ -971,7 +1058,7 @@ export default function Home({
                 />
               </label>
               <label>
-                Minimum match (%)
+                {challenge ? "Target score (%)" : "Minimum match (%)"}
                 <input
                   type="number"
                   required
@@ -1034,8 +1121,10 @@ export default function Home({
                 </label>
               </details>
               <p>
-                Mark your preferred answer for each question. Higher weights
-                count more toward the score.
+                {challenge
+                  ? "Pick the correct answers about yourself. Friends must guess each question exactly."
+                  : "Mark your preferred answers for each question."}{" "}
+                Higher weights count more toward the score.
               </p>
               <button
                 type="button"
@@ -1081,15 +1170,18 @@ export default function Home({
                   />
                   {q.kind === "multi" && (
                     <p className="hint">
-                      Tick all your preferences. Shared picks earn partial
-                      credit.
+                      {challenge
+                        ? "Tick all correct answers. Friends need the exact set."
+                        : "Tick all your preferences. Shared picks earn partial credit."}
                     </p>
                   )}
                   {q.kind === "scale" ? (
                     <>
                       <p className="hint">
-                        Choose your number. 1 is low and 5 is high. Closer
-                        answers earn more.
+                        Choose your number. 1 is low and 5 is high.{" "}
+                        {challenge
+                          ? "Only this number earns points."
+                          : "Closer answers earn more."}
                       </p>
                       <div className="scale">
                         {scale.map((n, j) => (
@@ -1166,14 +1258,14 @@ export default function Home({
                     wide
                     placeholder="Add from question bank"
                     value=""
-                    options={questions.map(([text], i) => ({
+                    options={bank.map(([text], i) => ({
                       text,
                       value: String(i),
                     }))}
                     onChange={(v) =>
                       edit({
                         ...draft,
-                        items: [...draft.items, item(questions[+v])],
+                        items: [...draft.items, item(bank[+v])],
                       })
                     }
                   />
@@ -1201,13 +1293,17 @@ export default function Home({
           {screen === "invite" && (
             <article>
               <small>
-                {face(guest.photo)} By {guest.name}
+                {face(guest.photo)} {modeInfo(guest.mode).label} by {guest.name}
               </small>
               <p>{guest.bio}</p>
               <h2>{guest.title}</h2>
               <p>{guest.description}</p>
               <p>
-                {guest.items.length} questions · {guest.threshold}% to match
+                {guestChallenge
+                  ? "Guess " + guest.name + "’s exact answers. "
+                  : ""}
+                {guest.items.length} questions · {guest.threshold}%{" "}
+                {guestChallenge ? "target" : "to match"}
               </p>
               <form
                 onSubmit={form(async (f) => {
@@ -1236,6 +1332,17 @@ export default function Home({
                   Share my nickname, answers and score with the creator when I
                   finish.
                 </label>
+                {guest.leaderboard && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={ranked}
+                      onChange={(e) => rank(e.target.checked)}
+                    />
+                    Show my nickname and score on the top 10 leaderboard for
+                    anyone with this link (optional).
+                  </label>
+                )}
                 <button className="primary">Start quiz →</button>
               </form>
               <button
@@ -1263,8 +1370,9 @@ export default function Home({
               {current.kind === "multi" ? (
                 <>
                   <p>
-                    Choose one or more. Your score reflects how many picks you
-                    share.
+                    {guestChallenge
+                      ? "Select all the answers you think they picked. Only an exact set scores points."
+                      : "Choose one or more. Your score reflects how many picks you share."}
                   </p>
                   {current.options.map((o: string, j: number) => (
                     <label
@@ -1331,19 +1439,19 @@ export default function Home({
                 <small>{result.title || "Your compatibility"}</small>
                 {result.name && (
                   <p>
-                    With {result.name} · {result.threshold}% to match
+                    With {result.name} · {result.threshold}%{" "}
+                    {result.mode === "bestie" ? "target" : "to match"}
                   </p>
                 )}
                 <h1>
                   <em>{result.score}%</em>
                 </h1>
-                <h3>
-                  {result.matched
-                    ? "It’s a match!"
-                    : "Below the match score this time"}
-                </h3>
+                <h3>{outcome(result)}</h3>
               </div>
               <ResultCard result={result} />
+              {result.leaderboard && (
+                <Leaderboard id={invite()!} revision={result.revision} />
+              )}
               {result.matched && !result.sent && (
                 <form
                   onSubmit={form(async (f) => {

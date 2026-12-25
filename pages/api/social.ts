@@ -65,11 +65,16 @@ function weight(n: number) {
   return n;
 }
 function validate(b: any) {
+  const mode = b.mode ?? "dating";
+  check(["dating", "friendship", "bestie"].includes(mode));
   check(
     Number.isInteger(b.threshold) && b.threshold >= 1 && b.threshold <= 100,
   );
   check(Array.isArray(b.items) && b.items.length >= 1 && b.items.length <= 50);
   return {
+    mode,
+    // A new board on each save prevents scores from different revisions mixing.
+    board: mode === "bestie" && b.leaderboard === true ? randomUUID() : null,
     slug: b.slug ? slug(b.slug) : null,
     listed: b.listed === true,
     theme: themes.includes(b.theme) ? b.theme : "Rose",
@@ -144,13 +149,21 @@ export default async function handler(
       await db("report", { id: id(b.id), reason: str(b.reason, 500) });
       return send({});
     }
-    if (op === "open" || op === "answer") {
+    if (op === "open" || op === "answer" || op === "leaders") {
       const quizId = id(b.id);
       const q = await db(op === "open" ? "open" : "score", { id: quizId });
       check(q, 404);
       const { items, title, description, threshold } = q.spec;
+      const mode = q.spec.mode || "dating";
+      const board = mode === "bestie" ? q.spec.board : null;
+      if (op === "leaders") {
+        check(board && q.revision === b.revision, 404);
+        return send({ leaders: await db("leaders", { id: quizId, board }) });
+      }
       if (op === "open") {
         return send({
+          mode,
+          leaderboard: Boolean(board),
           theme: q.spec.theme || "Rose",
           title,
           description,
@@ -174,7 +187,9 @@ export default async function handler(
       items.forEach((x: any, i: number) => {
         total += x.weight;
         check(valid(x.kind ?? "single", b.answers[i]));
-        earned += agreement(x.key, b.answers[i], x.kind) * x.weight;
+        const credit = agreement(x.key, b.answers[i], x.kind);
+        earned +=
+          (mode === "bestie" ? Number(credit === 1) : credit) * x.weight;
       });
       const score = Math.round((100 * earned) / total),
         matched = score >= threshold,
@@ -184,7 +199,10 @@ export default async function handler(
         id: quizId,
         receipt,
         nickname: str(b.nickname, 40),
-        answers: b.answers,
+        answers:
+          board && b.ranked === true
+            ? { choices: b.answers, board }
+            : b.answers,
         score,
         matched,
         revision: q.revision,
@@ -206,18 +224,16 @@ export default async function handler(
             message = str(b.contact?.message ?? "", 240, 0);
           check(networks.includes(network));
           if (network !== "Other" && !destination(network, handle))
-            return res
-              .status(422)
-              .json({
-                error:
-                  network === "Email"
-                    ? "Enter a valid email address."
-                    : network === "Phone" || network === "WhatsApp"
-                      ? "Enter a phone number with country code."
-                      : "Enter your " +
-                        network +
-                        " username without spaces or a profile URL.",
-              });
+            return res.status(422).json({
+              error:
+                network === "Email"
+                  ? "Enter a valid email address."
+                  : network === "Phone" || network === "WhatsApp"
+                    ? "Enter a phone number with country code."
+                    : "Enter your " +
+                      network +
+                      " username without spaces or a profile URL.",
+            });
           contact = JSON.stringify({ network, handle, message });
         }
         check(await db("contact", { id: receipt, contact }), 403);
@@ -238,7 +254,12 @@ export default async function handler(
       check(data.user, 401);
       uid = data.user!.id;
     }
-    if (op === "dashboard") return send(await db("dashboard", { uid }));
+    if (op === "dashboard") {
+      const dashboard = await db("dashboard", { uid });
+      for (const row of dashboard.responses)
+        if (row.answers.choices) row.answers = row.answers.choices;
+      return send(dashboard);
+    }
     if (op === "profile") {
       check(b.adult === true);
       const photo = str(b.photo, 500, 0);

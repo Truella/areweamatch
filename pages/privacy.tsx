@@ -16,6 +16,11 @@ export default function Privacy() {
         </p>
         <h3>What others see</h3>
         <p>
+          For a Bestie challenge, you can separately opt into the top 10
+          leaderboard. Anyone with the invitation link can then see your
+          nickname and score if you rank. Withdrawing removes your entry.
+        </p>
+        <p>
           Anyone with an active quiz link can see the creator’s display name,
           bio, avatar and quiz. Link previews may be cached by other apps.
           Uploaded avatars are public. A public handle creates a profile page
