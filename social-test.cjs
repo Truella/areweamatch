@@ -66,6 +66,7 @@ async function api(op, body = {}, status = 200, token = "") {
         await p.getByRole("combobox", { name: "Contact method" }).click();
         await p.getByRole("option", { name: "Telegram" }).click();
         await p.locator("[name=handle]").fill("@test");
+        await p.locator("[name=message]").fill("Happy birthday 🎂");
         await p.locator("[type=checkbox]").check();
         await p.getByText("Share contact", { exact: true }).click();
         await p.getByText(/Contact shared/).waitFor();
@@ -85,8 +86,12 @@ async function api(op, body = {}, status = 200, token = "") {
     await c.setViewportSize({ width: 375, height: 812 });
     await c.getByText("Refresh", { exact: true }).click();
     await c.locator(".quizCard").getByText("2 responses ↓").click();
-    await c.getByText(/Sky · 70%/).click();
-    await c.getByText(/@test/).waitFor();
+    await c.locator("summary").filter({ hasText: "Sky" }).click();
+    assert.equal(
+      await c.getByRole("link", { name: "@test" }).getAttribute("href"),
+      "https://t.me/test",
+    );
+    await c.getByText("Happy birthday 🎂", { exact: true }).waitFor();
     assert.equal(await c.evaluate(() => document.body.scrollWidth), 375);
     await c.getByRole("combobox", { name: "Status" }).click();
     await c.getByRole("option", { name: "With contact" }).click();
@@ -97,7 +102,7 @@ async function api(op, body = {}, status = 200, token = "") {
     assert.equal(d.responses.filter((r) => r.matched).length, 1);
     assert.match(
       d.responses.find((r) => r.matched).contact,
-      /Telegram · @test/,
+      /"network":"Telegram"/,
     );
     const other = crypto.randomUUID();
     assert.equal((await api("dashboard", {}, 200, other)).responses.length, 0);

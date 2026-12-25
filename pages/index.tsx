@@ -1,9 +1,8 @@
+import { ResponseCard, ContactFields } from "../components/ResponseCard";
 import { Dropdown, ThemedMain } from "../components/Dropdown";
 import { AgeCheck, ProfileEditor, ProfileView } from "../components/Profile";
 import {
   Answer,
-  agreement,
-  display,
   scale,
   toggleChoice,
   themes,
@@ -288,10 +287,9 @@ export default function Home({
       go("login");
     });
   const { quizzes, responses, profile } = data;
-  const activeQuiz =
-    quizzes.length > 1 && quizzes.some((q: any) => q.id === selected)
-      ? selected
-      : "";
+  const selectedQuiz =
+    quizzes.length > 1 && quizzes.find((q: any) => q.id === selected);
+  const activeQuiz = selectedQuiz?.id;
   const rows = responses.filter(
       (r: any) => !activeQuiz || activeQuiz === r.quiz,
     ),
@@ -806,7 +804,9 @@ export default function Home({
                 ))}
               </div>
               <div className="bar" id="responses">
-                <h3>Responses</h3>
+                <h3>
+                  Responses{activeQuiz && " · " + selectedQuiz.spec.title}
+                </h3>
                 <button
                   onClick={() =>
                     run(async () => {
@@ -818,20 +818,8 @@ export default function Home({
                 >
                   Refresh
                 </button>
-                {quizzes.length > 1 && (
-                  <Dropdown
-                    label="Quiz"
-                    wide
-                    value={activeQuiz || "all"}
-                    onChange={(v) => pick(v === "all" ? "" : v)}
-                    options={[
-                      { value: "all", text: "All quizzes" },
-                      ...quizzes.map((q: any) => ({
-                        value: q.id,
-                        text: q.spec.title,
-                      })),
-                    ]}
-                  />
+                {activeQuiz && (
+                  <button onClick={() => pick("")}>Show all responses</button>
                 )}
               </div>
               <p className="sync">
@@ -887,42 +875,11 @@ export default function Home({
                 </div>
               )}
               {visible.map((r: any) => (
-                <details key={r.id}>
-                  <summary>
-                    {r.nickname} · {r.score}% ·{" "}
-                    {r.matched ? "Matched" : "Didn’t match"}{" "}
-                    {r.contact ? " · Contact shared" : ""}
-                  </summary>
-                  <p>
-                    {r.snapshot.title} · {new Date(r.created).toLocaleString()}
-                  </p>
-                  {r.contact && <strong>{r.contact}</strong>}
-                  {r.snapshot.items.map((q: any, i: number) => (
-                    <p key={i}>
-                      {q.prompt}
-                      <br />
-                      <span
-                        className={
-                          agreement(q.key, r.answers[i], q.kind) === 1
-                            ? "same"
-                            : ""
-                        }
-                      >
-                        {r.nickname} · {display(q.options, r.answers[i])}
-                      </span>
-                      <br />
-                      You · {display(q.options, q.key)}
-                    </p>
-                  ))}
-                  <button
-                    onClick={() =>
-                      confirm("Delete this response?") &&
-                      action("removeResponse", r.id)
-                    }
-                  >
-                    Delete response
-                  </button>
-                </details>
+                <ResponseCard
+                  key={r.id}
+                  response={r}
+                  remove={() => action("removeResponse", r.id)}
+                />
               ))}
             </>
           )}
@@ -1392,12 +1349,11 @@ export default function Home({
                   onSubmit={form(async (f) => {
                     await call("contact", {
                       receipt: result.receipt,
-                      contact:
-                        f.get("network") +
-                        " · " +
-                        String(f.get("handle")).trim() +
-                        " " +
-                        f.get("message"),
+                      contact: {
+                        network: f.get("network"),
+                        handle: f.get("handle"),
+                        message: f.get("message"),
+                      },
                       adult: f.has("contactConsent"),
                       consent: f.has("contactConsent"),
                     });
@@ -1410,34 +1366,7 @@ export default function Home({
                   })}
                 >
                   <p>Want to stay in touch? This is optional.</p>
-                  <Dropdown
-                    label="Contact method"
-                    name="network"
-                    defaultValue="Instagram"
-                    options={[
-                      "Instagram",
-                      "Snapchat",
-                      "TikTok",
-                      "WhatsApp",
-                      "Telegram",
-                      "X",
-                      "Email",
-                      "Phone",
-                      "Other",
-                    ]}
-                  />
-                  <input
-                    name="handle"
-                    required
-                    pattern=".*\S.*"
-                    maxLength={120}
-                    placeholder="Handle, email or number"
-                  />
-                  <input
-                    name="message"
-                    maxLength={240}
-                    placeholder="Optional message"
-                  />
+                  <ContactFields />
                   <label className="check">
                     <input name="contactConsent" required type="checkbox" /> I’m
                     18+ and agree to share these details with the creator.

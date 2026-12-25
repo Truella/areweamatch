@@ -1,3 +1,4 @@
+import { destination, networks } from "../../lib/contact";
 import {
   scale,
   valid,
@@ -197,10 +198,29 @@ export default async function handler(
       if (op === "withdraw") await db("withdraw", { id: receipt });
       else {
         check(b.adult === true && b.consent === true);
-        check(
-          await db("contact", { id: receipt, contact: str(b.contact, 400) }),
-          403,
-        );
+        let contact: string;
+        if (typeof b.contact === "string") contact = str(b.contact, 400);
+        else {
+          const network = str(b.contact?.network, 20),
+            handle = str(b.contact?.handle, 120),
+            message = str(b.contact?.message ?? "", 240, 0);
+          check(networks.includes(network));
+          if (network !== "Other" && !destination(network, handle))
+            return res
+              .status(422)
+              .json({
+                error:
+                  network === "Email"
+                    ? "Enter a valid email address."
+                    : network === "Phone" || network === "WhatsApp"
+                      ? "Enter a phone number with country code."
+                      : "Enter your " +
+                        network +
+                        " username without spaces or a profile URL.",
+              });
+          contact = JSON.stringify({ network, handle, message });
+        }
+        check(await db("contact", { id: receipt, contact }), 403);
       }
       return send({});
     }
