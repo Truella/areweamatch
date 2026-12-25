@@ -64,7 +64,7 @@ const root = "http://127.0.0.1:3010";
     assert(await consent.isChecked());
     p.once("dialog", (d) => d.accept());
     await button("Delete");
-    await p.getByText(/Start with ten/).waitFor();
+    await p.getByText(/Choose a template/).waitFor();
     console.log(
       "Passed age persistence, required validation, profile navigation, save, cancel and guest back",
     );

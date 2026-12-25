@@ -6,7 +6,7 @@ The creator app is for adults 18 and older. Participants confirm their own age. 
 
 ## Choose a mode in New quiz
 
-- **Dating** compares preferences using the original question bank. Existing quizzes stay in this mode.
+- **Dating** compares preferences across dates, communication, shared living and future plans. Existing quizzes stay in this mode.
 - **Friendship** compares social habits, communication and hangout preferences. Both compatibility modes award partial credit.
 - **Bestie challenge** asks friends to guess your answers. Only an exact answer earns that question’s weight, including exact checkbox sets and scale values. Reaching the target counts as a match on the dashboard.
 
@@ -15,7 +15,7 @@ Bestie creators can enable a top 10 leaderboard. Only respondents who opt in can
 ## How it works
 
 1. **Create a profile.** Choose a display name, bio, and avatar. Use **My profile** (`/profile`) to review your details and **Edit profile** (`/profile/edit`) to change them. Saving a profile requires an 18+ declaration, so the editor restores it for existing profiles. Guest age confirmation lasts for the quiz in the current browser tab. Answer and contact sharing require separate consent. Guests see these when they open your quiz.
-2. **Build a quiz.** Start with ten questions about topics like travel, communication, and relationships, or write your own. Each quiz can have 1–50 questions using any combination of single choice, checkboxes and 1–5 scales. Pick your preferred answer(s) and give each question a weight of 1, 2, or 3.
+2. **Build a quiz.** Browse 24 templates across three modes. Preview a set and use it or append only new prompts. Each mode also has a bank of 40 individual questions. You can edit any question or write your own. Each quiz can have 1–50 questions using any combination of single choice, checkboxes and 1–5 scales. Pick your preferred answer(s) and give each question a weight of 1, 2, or 3.
 3. **Set the match threshold.** Choose 1–100%. The default is 70%. Publish the quiz and copy its link, or use Share on supported devices. Anyone with the link can open a live quiz. You can edit, pause, reopen, or delete it later.
 4. **Collect responses.** Guests enter a nickname and agree to share their answers and score with you. The server calculates the result. Only guests who match can submit contact details, and sharing requires separate consent.
 5. **Review the dashboard.** Compare each guest’s answers with yours, filter by quiz or match status, find responses with contact details, and sort by date or score. The dashboard refreshes every 15 seconds while open. Select Refresh to check immediately or use the response count on a quiz card to jump to its submissions.

@@ -1,3 +1,5 @@
+import { Templates } from "../components/Templates";
+import { templates, item } from "../lib/templates";
 import { modes, Mode, modeInfo, outcome } from "../lib/modes";
 import { Leaderboard } from "../components/Leaderboard";
 import { ResponseCard, ContactFields } from "../components/ResponseCard";
@@ -19,9 +21,6 @@ import { questions } from "../lib/questions";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const auth = url && key ? createClient(url, key) : null;
-function item([prompt, ...options]: string[]) {
-  return { prompt, options, key: 0, weight: 1 };
-}
 const fresh = (mode: Mode = "dating") => ({
   mode,
   theme: modes[mode].theme,
@@ -316,7 +315,13 @@ export default function Home({
     });
   const [boardId, showBoard] = useState("");
   const [ranked, rank] = useState(false);
-  const bank = modeInfo(draft.mode).bank;
+  const bank = templates[(draft.mode || "dating") as Mode]
+    .flatMap((t) => t.items)
+    .filter(
+      (q, i, all) =>
+        all.findIndex((x) => x.prompt === q.prompt) === i &&
+        !draft.items.some((x: any) => x.prompt === q.prompt),
+    );
   const challenge = draft.mode === "bestie";
   const guestChallenge = guest.mode === "bestie";
   const current = guest.items?.[index];
@@ -670,7 +675,7 @@ export default function Home({
                   <div>
                     <h3>Make your first quiz</h3>
                     <p>
-                      Start with ten ready-made questions or write your own.
+                      Choose a template, mix questions or write your own.
                       Publish your quiz to get a link you can share.
                     </p>
                   </div>
@@ -1007,37 +1012,9 @@ export default function Home({
                   </p>
                 </div>
               )}
-              {!draft.id && draft.mode === "dating" && (
-                <Dropdown
-                  label="Start from template"
-                  placeholder="Start from a template"
-                  value=""
-                  options={[
-                    "Quick chemistry",
-                    "Travel buddies",
-                    "Everyday life",
-                    "All ten",
-                  ]}
-                  onChange={(value) => {
-                    const templates: Record<string, number[]> = {
-                      "Quick chemistry": [0, 2, 7, 9],
-                      "Travel buddies": [1, 4, 6, 8],
-                      "Everyday life": [0, 3, 5, 8],
-                      "All ten": questions.map((_, i) => i),
-                    };
-                    if (
-                      confirm(
-                        "Replace your current questions with this template?",
-                      )
-                    )
-                      edit({
-                        ...draft,
-                        items: templates[value].map((i) => item(questions[i])),
-                      });
-                  }}
-                />
+              {!draft.id && (
+                <Templates key={draft.mode} draft={draft} edit={edit} />
               )}
-
               <label>
                 Quiz title
                 <input
@@ -1253,22 +1230,24 @@ export default function Home({
               ))}
               {draft.items.length < 50 && (
                 <>
-                  <Dropdown
-                    label="Question bank"
-                    wide
-                    placeholder="Add from question bank"
-                    value=""
-                    options={bank.map(([text], i) => ({
-                      text,
-                      value: String(i),
-                    }))}
-                    onChange={(v) =>
-                      edit({
-                        ...draft,
-                        items: [...draft.items, item(bank[+v])],
-                      })
-                    }
-                  />
+                  {bank.length > 0 && (
+                    <Dropdown
+                      label="Question bank"
+                      wide
+                      placeholder="Add from question bank"
+                      value=""
+                      options={bank.map(({ prompt: text }, i) => ({
+                        text,
+                        value: String(i),
+                      }))}
+                      onChange={(v) =>
+                        edit({
+                          ...draft,
+                          items: [...draft.items, bank[+v]],
+                        })
+                      }
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() =>

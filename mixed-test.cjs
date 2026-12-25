@@ -27,13 +27,13 @@ const root = "http://127.0.0.1:3010";
     await p.keyboard.press("End");
     await p
       .locator('[role="option"]:focus')
-      .filter({ hasText: /relationship/ })
+      .filter({ hasText: /good year together/ })
       .waitFor();
     await p.keyboard.press("Enter");
     await p.locator("#item10").waitFor();
     assert.match(
       await p.locator("#item10 input").first().inputValue(),
-      /relationship/,
+      /good year together/,
     );
     await p.locator("#item10").getByText("Remove").click();
     await click("Sharing and colors");
@@ -114,7 +114,7 @@ const root = "http://127.0.0.1:3010";
     await quizFilter.waitFor({ state: "detached" });
     p.once("dialog", (d) => d.accept());
     await click("Delete");
-    await p.getByText(/Start with ten/).waitFor();
+    await p.getByText(/Choose a template/).waitFor();
     console.log(
       "Mixed scoring, public listing, QR, preview, PNG, dashboard and repeat protection passed",
     );

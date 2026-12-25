@@ -1254,3 +1254,9 @@ header nav a:hover,
     margin-bottom: 2px;
   }
 }
+.templates .menuTrigger { width: 100%; }
+.templatePreview { padding: 0 1rem 1rem; border: 1px solid var(--line); border-radius: 20px; background: white; }
+.templatePreview ol { padding-left: 1.25rem; list-style: decimal; }
+.templatePreview li { margin: .85rem 0; font-weight: 600; }
+.templatePreview small { display:block; margin-top:.25rem; font-weight:400; line-height:1.45; }
+.templatePreview button { margin: .35rem .35rem 0 0; }
