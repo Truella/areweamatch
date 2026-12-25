@@ -610,3 +610,69 @@ details strong {
 .sent article {
   text-align: center;
 }
+.scale {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin: 14px 0;
+}
+.scale button,
+.quiz .scale .option {
+  padding: 14px 0;
+  justify-content: center;
+  border-radius: 14px;
+  margin: 0;
+  font-size: 20px;
+}
+.quiz label.option {
+  cursor: pointer;
+}
+.hint,
+footer {
+  color: #765765;
+  font-size: 14px;
+}
+footer {
+  text-align: center;
+  padding: 24px;
+}
+footer a,
+.directory p a,
+.qr {
+  text-decoration: underline;
+}
+.directory article {
+  margin: 40px auto;
+}
+.qr {
+  display: block;
+  text-align: center;
+}
+.qr img {
+  margin: auto;
+}
+[data-theme="Sage"] {
+  --tone: #24644f;
+  --wash: #e4f5e9;
+}
+[data-theme="Lavender"] {
+  --tone: #673c9d;
+  --wash: #f2e9ff;
+}
+:is([data-theme="Sage"], [data-theme="Lavender"])
+  :is(.score, .selected, .option span) {
+  background: var(--wash);
+  color: var(--tone);
+  border-color: var(--tone);
+}
+:is([data-theme="Sage"], [data-theme="Lavender"]) :is(.primary) {
+  background: var(--tone);
+  color: white;
+  box-shadow: none;
+}
+:is([data-theme="Sage"], [data-theme="Lavender"]) :is(em, small) {
+  color: var(--tone);
+}
+:is([data-theme="Sage"], [data-theme="Lavender"]) :is(input, progress) {
+  accent-color: var(--tone);
+}

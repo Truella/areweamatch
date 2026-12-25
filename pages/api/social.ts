@@ -1,8 +1,41 @@
+import {
+  scale,
+  valid,
+  agreement,
+  themes,
+  slugPattern,
+} from "../../lib/formats";
+import { serviceClient } from "../../lib/db";
+async function alertCreator(uid: string, receipt: string) {
+  if (demo || !process.env.RESEND_API_KEY || !process.env.MATCH_FROM) return;
+  try {
+    const { data } = await serviceClient().auth.admin.getUserById(uid);
+    if (!data.user?.email_confirmed_at || !data.user.email) return;
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      signal: AbortSignal.timeout(4000),
+      headers: {
+        Authorization: "Bearer " + process.env.RESEND_API_KEY,
+        "Content-Type": "application/json",
+        "Idempotency-Key": receipt,
+      },
+      body: JSON.stringify({
+        from: process.env.MATCH_FROM,
+        to: data.user.email,
+        subject: "You have a new match",
+        text: "Someone matched with your quiz. Open your Are We a Match? dashboard to see the response.",
+      }),
+    });
+    if (!response.ok) console.warn("Match email unavailable", response.status);
+  } catch {
+    console.warn("Match email unavailable");
+  }
+}
 import type { NextApiRequest, NextApiResponse } from "next";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { query as db, demo, required } from "../../lib/db";
-export const config = { api: { bodyParser: { sizeLimit: "64kb" } } };
+export const config = { api: { bodyParser: { sizeLimit: "160kb" } } };
 function check(ok: any, status = 400) {
   if (!ok) throw status;
 }
@@ -22,17 +55,37 @@ function choices(a: any, n: number) {
     Array.isArray(a) && a.length === n && a.every((i) => [0, 1, 2].includes(i)),
   );
 }
+function slug(x: any) {
+  check(typeof x === "string" && slugPattern.test(x));
+  return x;
+}
+function weight(n: number) {
+  check([1, 2, 3].includes(n));
+  return n;
+}
 function validate(b: any) {
   check(
     Number.isInteger(b.threshold) && b.threshold >= 1 && b.threshold <= 100,
   );
   check(Array.isArray(b.items) && b.items.length >= 1 && b.items.length <= 50);
   return {
+    slug: b.slug ? slug(b.slug) : null,
+    listed: b.listed === true,
+    theme: themes.includes(b.theme) ? b.theme : "Rose",
     title: str(b.title, 80),
     description: str(b.description, 300, 0),
     threshold: b.threshold,
     items: b.items.map((q: any) => {
-      choices([q.key], 1);
+      const kind = q.kind ?? "single";
+      check(valid(kind, q.key));
+      if (kind === "scale")
+        return {
+          kind,
+          prompt: str(q.prompt, 200),
+          options: scale,
+          key: q.key,
+          weight: weight(q.weight),
+        };
       check(
         [1, 2, 3].includes(q.weight) &&
           Array.isArray(q.options) &&
@@ -41,6 +94,7 @@ function validate(b: any) {
       const options = q.options.map((v: any) => str(v));
       check(new Set(options).size === 3);
       return {
+        kind,
         prompt: str(q.prompt, 200),
         options,
         key: q.key,
@@ -96,6 +150,7 @@ export default async function handler(
       const { items, title, description, threshold } = q.spec;
       if (op === "open") {
         return send({
+          theme: q.spec.theme || "Rose",
           title,
           description,
           threshold,
@@ -103,33 +158,38 @@ export default async function handler(
           bio: q.bio,
           photo: q.photo,
           revision: q.revision,
-          items: items.map(({ prompt, options }: any) => ({ prompt, options })),
+          items: items.map(({ prompt, options, kind }: any) => ({
+            prompt,
+            options,
+            kind: kind || "single",
+          })),
         });
       }
       check(b.adult === true && b.consent === true);
-      choices(b.answers, items.length);
+      check(b.revision === q.revision, 409);
+      check(Array.isArray(b.answers) && b.answers.length === items.length);
       let total = 0,
         earned = 0;
       items.forEach((x: any, i: number) => {
         total += x.weight;
-        if (x.key === b.answers[i]) earned += x.weight;
+        check(valid(x.kind ?? "single", b.answers[i]));
+        earned += agreement(x.key, b.answers[i], x.kind) * x.weight;
       });
       const score = Math.round((100 * earned) / total),
         matched = score >= threshold,
         receipt = randomUUID();
-      check(b.revision === q.revision, 409);
-      check(
-        await db("answer", {
-          id: quizId,
-          receipt,
-          nickname: str(b.nickname, 40),
-          answers: b.answers,
-          score,
-          matched,
-          revision: q.revision,
-        }),
-        409,
-      );
+      const saved = await db("answer", {
+        submission: id(b.submission),
+        id: quizId,
+        receipt,
+        nickname: str(b.nickname, 40),
+        answers: b.answers,
+        score,
+        matched,
+        revision: q.revision,
+      });
+      check(saved, 409);
+      if (saved.notify && matched) await alertCreator(saved.notify, receipt);
       return send({ score, matched, receipt });
     }
     if (op === "contact" || op === "withdraw") {
@@ -173,6 +233,8 @@ export default async function handler(
           ["🌻", "🍒", "🌙", "🪴"].includes(photo),
       );
       await db("profile", {
+        handle: b.handle ? slug(b.handle) : null,
+        alerts: b.alerts === true,
         uid,
         name: str(b.name, 40),
         bio: str(b.bio, 180, 0),
@@ -187,6 +249,10 @@ export default async function handler(
     else throw 400;
     send({});
   } catch (e) {
+    if ((e as any)?.code === "23505")
+      return res
+        .status(422)
+        .json({ error: "That address is already taken. Try another." });
     const status = typeof e === "number" ? e : 500;
     if (status === 500) {
       const failure = e as { code?: string; status?: number; action?: string };

@@ -9,17 +9,23 @@ test("only service_role can call quiz_api through the Data API", async () => {
     await db.exec(
       "create role anon; create role authenticated; create role service_role bypassrls;",
     );
-    for (const file of ["001_social", "003_data_api", "003_data_api"])
+    for (const file of [
+      "001_social",
+      "003_data_api",
+      "004_sharing",
+      "004_sharing",
+    ])
       await db.exec(
         readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
       );
-    for (const role of ["anon", "authenticated", "service_role"]) {
-      const { rows } = await db.query(
-        "select has_function_privilege($1,'public.quiz_api(text,jsonb)','execute') as allowed",
-        [role],
-      );
-      assert.equal(rows[0].allowed, role === "service_role");
-    }
+    for (const fn of ["quiz_api", "sharing_api"])
+      for (const role of ["anon", "authenticated", "service_role"]) {
+        const { rows } = await db.query(
+          `select has_function_privilege($1,'public.${fn}(text,jsonb)','execute') as allowed`,
+          [role],
+        );
+        assert.equal(rows[0].allowed, role === "service_role");
+      }
     await db.exec("set role service_role");
     const rpc = async (action, payload) =>
       (
@@ -36,6 +42,38 @@ test("only service_role can call quiz_api through the Data API", async () => {
     assert.equal(await rpc("edit", { uid, id, spec: {} }), true);
     assert.equal(await rpc("answer", { id, revision: 1 }), false);
     assert.equal((await rpc("dashboard", { uid })).quizzes[0].revision, 2);
+    const share = async (action, payload) =>
+      (
+        await db.query("select public.sharing_api($1,$2) as value", [
+          action,
+          JSON.stringify(payload),
+        ])
+      ).rows[0].value;
+    await share("profile", {
+      uid,
+      name: "Test",
+      photo: "",
+      bio: "",
+      alerts: true,
+      handle: "test-user",
+    });
+    assert.deepEqual(
+      (await share("directory", { handle: "test-user" })).links,
+      [],
+    );
+    const submit = () =>
+      share("answer", {
+        id,
+        receipt: crypto.randomUUID(),
+        nickname: "Guest",
+        answers: [0],
+        score: 100,
+        matched: true,
+        revision: 2,
+        submission: crypto.randomUUID(),
+      });
+    assert.deepEqual(await submit(), { notify: uid });
+    assert.deepEqual(await submit(), {});
   } finally {
     await db.close();
   }

@@ -1,3 +1,14 @@
+import {
+  Answer,
+  agreement,
+  display,
+  scale,
+  toggleChoice,
+  themes,
+  slugPattern,
+} from "../lib/formats";
+import { QR, quizPath, ResultCard } from "../components/Sharing";
+import { query } from "../lib/db";
 import Head from "next/head";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
@@ -14,24 +25,50 @@ const fresh = () => ({
   threshold: 70,
   items: questions.map(item),
 });
-export function getServerSideProps() {
+export async function getServerSideProps({ params, query: qs }: any) {
+  const slug = params?.slug;
+  if (slug && !slugPattern.test(slug)) return { notFound: true };
+  let preview = null;
+  const id =
+    typeof qs.q === "string" &&
+    /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(qs.q)
+      ? qs.q
+      : null;
+  if (slug || id) {
+    try {
+      preview = await query("preview", slug ? { slug } : { id });
+    } catch {
+      if (slug)
+        return { props: { unavailable: true, preview: null, demo: false } };
+    }
+    if (slug && !preview) return { notFound: true };
+  }
   return {
     props: {
+      preview,
       demo:
         process.env.NODE_ENV === "development" &&
         process.env.LOCAL_DEMO === "1" &&
         !process.env.SUPABASE_SECRET_KEY,
+      alertsEnabled: Boolean(
+        process.env.RESEND_API_KEY && process.env.MATCH_FROM,
+      ),
     },
   };
 }
-export default function Home({ demo }: { demo: boolean }) {
+export default function Home({
+  demo,
+  preview,
+  alertsEnabled,
+  unavailable,
+}: any) {
   const [screen, set] = useState("loading"),
     [error, err] = useState(""),
     [busy, lock] = useState(false),
     [data, store] = useState<any>({ quizzes: [], responses: [] }),
     [draft, edit] = useState<any>(fresh),
     [guest, load] = useState<any>({}),
-    [answers, choose] = useState<number[]>([]),
+    [answers, choose] = useState<Answer[]>([]),
     [index, step] = useState(0),
     [nickname, name] = useState(""),
     [result, reveal] = useState<any>({}),
@@ -55,7 +92,8 @@ export default function Home({ demo }: { demo: boolean }) {
     notify("");
     window.scrollTo(0, 0);
   };
-  const invite = () => new URLSearchParams(location.search).get("q");
+  const invite = () =>
+    preview?.id || new URLSearchParams(location.search).get("q");
   async function call(op: string, payload: any = {}, background = false) {
     const messages: Record<string, string> = {
       open: "Opening invitation…",
@@ -99,7 +137,8 @@ export default function Home({ demo }: { demo: boolean }) {
             ? "Contact sharing is only available once per match."
             : "You don’t have permission to make this change.",
         404: "This quiz is paused or no longer available. Ask the creator for an active link.",
-        409: "The creator changed this quiz. Reload to answer the latest version.",
+        409: "This quiz changed or you already submitted a response. Reload to check.",
+        422: d?.error,
         429: "Too many requests. Wait a minute before trying again.",
         400:
           op === "open"
@@ -159,6 +198,11 @@ export default function Home({ demo }: { demo: boolean }) {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    if (unavailable) {
+      err("This invitation couldn’t load. Try again shortly.");
+      set("failed");
+      return;
+    }
     run(async () => {
       if (!invite() && /(?:#|&)error=/.test(location.hash)) {
         history.replaceState(null, "", location.pathname);
@@ -253,12 +297,63 @@ export default function Home({ demo }: { demo: boolean }) {
         j === i ? { ...x, ...attrs } : x,
       ),
     });
+  const current = guest.items?.[index];
+  const picks = Array.isArray(answers[index])
+    ? (answers[index] as number[])
+    : [];
+  const submitChoice = (answer: Answer) =>
+    run(async () => {
+      const list = answers.slice(0, index);
+      list.push(answer);
+      choose(list);
+      if (list.length < guest.items.length) return step(index + 1);
+      const subKey = "submission:" + invite();
+      const submission = localStorage.getItem(subKey) || crypto.randomUUID();
+      localStorage.setItem(subKey, submission);
+      const d = await call("answer", {
+        submission,
+        id: invite(),
+        nickname,
+        revision: guest.revision,
+        answers: list,
+        adult: true,
+        consent: true,
+      });
+      d.theme = guest.theme;
+      d.title = guest.title;
+      d.name = guest.name;
+      d.threshold = guest.threshold;
+      reveal(d);
+      go("result");
+      localStorage.setItem("receipt:" + invite(), JSON.stringify(d));
+    });
   const face = (s: string) =>
     s?.startsWith("https://") ? <img className="face" src={s} alt="" /> : s;
   return (
     <>
       <Head>
-        <title>Are We a Match? · Compatibility quizzes</title>
+        <title>
+          {preview
+            ? preview.title + " · Are We a Match?"
+            : "Are We a Match? · Compatibility quizzes"}
+        </title>
+        <meta
+          property="og:title"
+          content={preview?.title || "Are We a Match?"}
+        />
+        <meta
+          property="og:description"
+          content={
+            preview?.description ||
+            "Take a compatibility quiz or make your own."
+          }
+        />
+        <meta
+          property="og:image"
+          content="https://areweamatch.vercel.app/preview.png"
+        />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta
           name="description"
           content="Make your own compatibility quiz, share one link and find out who matches."
@@ -276,7 +371,16 @@ export default function Home({ demo }: { demo: boolean }) {
           <a href="/classic.html">Classic quiz</a>
         )}
       </header>
-      <main className={screen}>
+      <main
+        className={screen}
+        data-theme={
+          screen === "builder"
+            ? draft.theme
+            : screen === "result"
+              ? result.theme
+              : guest.theme
+        }
+      >
         {demo && (
           <small>Local demo · This browser only · Use sample data</small>
         )}
@@ -452,6 +556,10 @@ export default function Home({ demo }: { demo: boolean }) {
                   }
                   await call("profile", {
                     name: f.get("name"),
+                    handle: f.get("handle"),
+                    alerts: alertsEnabled
+                      ? f.has("alerts")
+                      : Boolean(profile?.alerts),
                     bio: f.get("bio"),
                     photo: value,
                     adult: true,
@@ -468,6 +576,31 @@ export default function Home({ demo }: { demo: boolean }) {
                     maxLength={40}
                   />
                 </label>
+                <label>
+                  Public handle (optional)
+                  <input
+                    name="handle"
+                    defaultValue={profile?.handle || ""}
+                    pattern="[a-z0-9][a-z0-9\-]{2,39}"
+                    placeholder="e.g. sam-lee"
+                    maxLength={40}
+                  />
+                </label>
+                <p className="hint">
+                  Creates a public page at /u/your-handle. Use 3–40 lowercase
+                  letters, numbers or hyphens. Only quizzes you mark for listing
+                  will appear.
+                </p>
+                {alertsEnabled && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      defaultChecked={profile?.alerts}
+                      name="alerts"
+                    />
+                    Email me about matches (at most once every 15 minutes)
+                  </label>
+                )}
                 <label>
                   Short bio
                   <input
@@ -522,6 +655,9 @@ export default function Home({ demo }: { demo: boolean }) {
               </div>
               <div className="bar">
                 <h3>My quizzes</h3>
+                {profile.handle && (
+                  <a href={"/u/" + profile.handle}>View public profile →</a>
+                )}
                 <button
                   className="primary"
                   onClick={() => {
@@ -569,7 +705,7 @@ export default function Home({ demo }: { demo: boolean }) {
                           id={q.id}
                           readOnly
                           aria-label="Share link"
-                          value={location.origin + "/?q=" + q.id}
+                          value={location.origin + quizPath(q.id, q.spec.slug)}
                           onClick={(e) => e.currentTarget.select()}
                         />
                         <button
@@ -598,6 +734,10 @@ export default function Home({ demo }: { demo: boolean }) {
                         >
                           Copy link
                         </button>
+                        <QR
+                          key={q.spec.slug || q.id}
+                          url={location.origin + quizPath(q.id, q.spec.slug)}
+                        />
                         {typeof navigator.share === "function" && (
                           <button
                             onClick={() =>
@@ -606,7 +746,9 @@ export default function Home({ demo }: { demo: boolean }) {
                                 await navigator.share({
                                   title: q.spec.title,
                                   text: "Take my quiz — " + q.spec.title,
-                                  url: location.origin + "/?q=" + q.id,
+                                  url:
+                                    location.origin +
+                                    quizPath(q.id, q.spec.slug),
                                 });
                               })
                             }
@@ -738,11 +880,17 @@ export default function Home({ demo }: { demo: boolean }) {
                     <p key={i}>
                       {q.prompt}
                       <br />
-                      <span className={q.key === r.answers[i] ? "same" : ""}>
-                        {r.nickname} · {q.options[r.answers[i]]}
+                      <span
+                        className={
+                          agreement(q.key, r.answers[i], q.kind) === 1
+                            ? "same"
+                            : ""
+                        }
+                      >
+                        {r.nickname} · {display(q.options, r.answers[i])}
                       </span>
                       <br />
-                      You · {q.options[q.key]}
+                      You · {display(q.options, q.key)}
                     </p>
                   ))}
                   <button
@@ -762,8 +910,9 @@ export default function Home({ demo }: { demo: boolean }) {
               onSubmit={form(async () => {
                 const invalid = draft.items.findIndex(
                   (q: any) =>
+                    (q.kind === "multi" && !q.key.length) ||
                     new Set(q.options.map((x: string) => x.trim())).size !==
-                      3 ||
+                      q.options.length ||
                     !q.prompt.trim() ||
                     q.options.some((x: string) => !x.trim()),
                 );
@@ -774,7 +923,7 @@ export default function Home({ demo }: { demo: boolean }) {
                   throw Error(
                     "Question " +
                       (invalid + 1) +
-                      " needs a prompt and three different answers.",
+                      " needs a prompt, distinct answers and at least one preference.",
                   );
                 }
                 await call("save", draft);
@@ -793,6 +942,44 @@ export default function Home({ demo }: { demo: boolean }) {
               })}
             >
               <h2>{draft.id ? "Edit quiz" : "Make it yours"}</h2>
+              {!draft.id && (
+                <select
+                  aria-label="Start from template"
+                  value=""
+                  onChange={(e) => {
+                    const templates: Record<string, number[]> = {
+                      "Quick chemistry": [0, 2, 7, 9],
+                      "Travel buddies": [1, 4, 6, 8],
+                      "Everyday life": [0, 3, 5, 8],
+                      "All ten": questions.map((_, i) => i),
+                    };
+                    if (
+                      confirm(
+                        "Replace your current questions with this template?",
+                      )
+                    )
+                      edit({
+                        ...draft,
+                        items: templates[e.target.value].map((i) =>
+                          item(questions[i]),
+                        ),
+                      });
+                  }}
+                >
+                  <option disabled value="">
+                    Start from a template
+                  </option>
+                  {[
+                    "Quick chemistry",
+                    "Travel buddies",
+                    "Everyday life",
+                    "All ten",
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              )}
+
               <label>
                 Quiz title
                 <input
@@ -825,6 +1012,49 @@ export default function Home({ demo }: { demo: boolean }) {
                   }
                 />
               </label>
+              <details>
+                <summary>Sharing and colors</summary>
+                <label>
+                  Custom link (optional)
+                  <input
+                    value={draft.slug || ""}
+                    onChange={(e) => edit({ ...draft, slug: e.target.value })}
+                    placeholder="e.g. sam-weekend"
+                    pattern="[a-z0-9][a-z0-9\-]{2,39}"
+                    maxLength={40}
+                  />
+                </label>
+                <p className="hint">
+                  /q/{draft.slug || "your-quiz"} · Use 3–40 lowercase letters,
+                  numbers or hyphens. Changing a custom link releases the old
+                  address.
+                </p>
+                {profile.handle ? (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!!draft.listed}
+                      onChange={(e) =>
+                        edit({ ...draft, listed: e.target.checked })
+                      }
+                    />
+                    List on my public profile
+                  </label>
+                ) : (
+                  <p>Set a handle in Edit profile to list quizzes publicly.</p>
+                )}
+                <label>
+                  Color{" "}
+                  <select
+                    value={draft.theme || "Rose"}
+                    onChange={(e) => edit({ ...draft, theme: e.target.value })}
+                  >
+                    {themes.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
+              </details>
               <p>
                 Mark your preferred answer for each question. Higher weights
                 count more toward the score.
@@ -849,30 +1079,85 @@ export default function Home({ demo }: { demo: boolean }) {
                       onChange={(e) => change(i, { prompt: e.target.value })}
                     />
                   </label>
-                  {q.options.map((o: string, j: number) => (
-                    <div className="check" key={j}>
-                      <input
-                        aria-label={"Prefer option " + (j + 1)}
-                        type="radio"
-                        name={"key" + i}
-                        checked={q.key === j}
-                        onChange={() => change(i, { key: j })}
-                      />
-                      <input
-                        aria-label={"Option " + (j + 1)}
-                        required
-                        maxLength={120}
-                        value={o}
-                        onChange={(e) =>
-                          change(i, {
-                            options: q.options.map((v: string, k: number) =>
-                              k === j ? e.target.value : v,
-                            ),
-                          })
-                        }
-                      />
-                    </div>
-                  ))}
+                  <select
+                    aria-label={"Format for question " + (i + 1)}
+                    value={q.kind || "single"}
+                    onChange={(e) => {
+                      const kind = e.target.value;
+                      change(i, {
+                        kind,
+                        key: kind === "multi" ? [0] : kind === "scale" ? 2 : 0,
+                        options:
+                          kind === "scale"
+                            ? scale
+                            : q.kind === "scale"
+                              ? ["", "", ""]
+                              : q.options,
+                      });
+                    }}
+                  >
+                    <option value="single">Single choice</option>
+                    <option value="multi">Checkboxes</option>
+                    <option value="scale">Scale · 1 to 5</option>
+                  </select>
+                  {q.kind === "multi" && (
+                    <p className="hint">
+                      Tick all your preferences. Shared picks earn partial
+                      credit.
+                    </p>
+                  )}
+                  {q.kind === "scale" ? (
+                    <>
+                      <p className="hint">
+                        Choose your number. 1 is low and 5 is high. Closer
+                        answers earn more.
+                      </p>
+                      <div className="scale">
+                        {scale.map((n, j) => (
+                          <button
+                            type="button"
+                            key={n}
+                            aria-pressed={q.key === j}
+                            onClick={() => change(i, { key: j })}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    q.options.map((o: string, j: number) => (
+                      <div className="check" key={j}>
+                        <input
+                          aria-label={"Prefer option " + (j + 1)}
+                          type={q.kind === "multi" ? "checkbox" : "radio"}
+                          name={"key" + i}
+                          checked={
+                            q.kind === "multi" ? q.key.includes(j) : q.key === j
+                          }
+                          onChange={() =>
+                            change(i, {
+                              key:
+                                q.kind === "multi" ? toggleChoice(q.key, j) : j,
+                            })
+                          }
+                        />
+                        <input
+                          aria-label={"Option " + (j + 1)}
+                          required
+                          maxLength={120}
+                          value={o}
+                          onChange={(e) =>
+                            change(i, {
+                              options: q.options.map((v: string, k: number) =>
+                                k === j ? e.target.value : v,
+                              ),
+                            })
+                          }
+                        />
+                      </div>
+                    ))
+                  )}
                   Weight{" "}
                   <select
                     value={q.weight}
@@ -993,46 +1278,66 @@ export default function Home({ demo }: { demo: boolean }) {
               </small>
               <progress value={index + 1} max={guest.items.length} />
               <h3 aria-live="polite">{guest.items[index].prompt}</h3>
-              {index === guest.items.length - 1 && (
-                <p>Choose your last answer to submit and see your score.</p>
+              {current.kind === "multi" ? (
+                <>
+                  <p>
+                    Choose one or more. Your score reflects how many picks you
+                    share.
+                  </p>
+                  {current.options.map((o: string, j: number) => (
+                    <label
+                      key={j}
+                      className={
+                        "option " + (picks.includes(j) ? "selected" : "")
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={picks.includes(j)}
+                        onChange={() =>
+                          choose([
+                            ...answers.slice(0, index),
+                            toggleChoice(picks, j),
+                          ])
+                        }
+                      />
+                      {o}
+                    </label>
+                  ))}
+                  <button
+                    className="primary"
+                    disabled={!picks.length}
+                    onClick={() => submitChoice(picks)}
+                  >
+                    {index === guest.items.length - 1
+                      ? "Submit answers"
+                      : "Next →"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {index === guest.items.length - 1 && (
+                    <p>Choose your last answer to submit and see your score.</p>
+                  )}
+                  {current.kind === "scale" && <p>1 is low · 5 is high</p>}
+                  <div className={current.kind === "scale" ? "scale" : ""}>
+                    {current.options.map((o: string, j: number) => (
+                      <button
+                        className={
+                          "option " + (answers[index] === j ? "selected" : "")
+                        }
+                        key={index + "-" + j}
+                        onClick={() => submitChoice(j)}
+                      >
+                        {current.kind !== "scale" && (
+                          <span>{String.fromCharCode(65 + j)}</span>
+                        )}
+                        {o}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
-              {guest.items[index].options.map((o: string, j: number) => (
-                <button
-                  className={
-                    "option " + (answers[index] === j ? "selected" : "")
-                  }
-                  key={index + "-" + j}
-                  onClick={() =>
-                    run(async () => {
-                      const list = answers.slice(0, index);
-                      list.push(j);
-                      choose(list);
-                      if (list.length < guest.items.length)
-                        return step(index + 1);
-                      const d = await call("answer", {
-                        id: invite(),
-                        nickname,
-                        revision: guest.revision,
-                        answers: list,
-                        adult: true,
-                        consent: true,
-                      });
-                      d.title = guest.title;
-                      d.name = guest.name;
-                      d.threshold = guest.threshold;
-                      reveal(d);
-                      go("result");
-                      localStorage.setItem(
-                        "receipt:" + invite(),
-                        JSON.stringify(d),
-                      );
-                    })
-                  }
-                >
-                  <span>{String.fromCharCode(65 + j)}</span>
-                  {o}
-                </button>
-              ))}
               <button onClick={() => (index ? step(index - 1) : go("invite"))}>
                 ← Back
               </button>
@@ -1056,6 +1361,7 @@ export default function Home({ demo }: { demo: boolean }) {
                     : "Below the match score this time"}
                 </h3>
               </div>
+              <ResultCard result={result} />
               {result.matched && !result.sent && (
                 <form
                   onSubmit={form(async (f) => {
@@ -1139,6 +1445,9 @@ export default function Home({ demo }: { demo: boolean }) {
           )}
         </fieldset>
       </main>
+      <footer>
+        <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>
+      </footer>
     </>
   );
 }
