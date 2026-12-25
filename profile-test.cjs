@@ -11,7 +11,7 @@ const root = "http://127.0.0.1:3010";
     const age = p.locator("input[name=adult]");
     const button = (text) => p.getByText(text, { exact: true }).click();
     await p.goto(root);
-    await p.getByText(/Create my quiz/).click();
+    await p.getByText(/Creator sign in/).click();
     await age.waitFor();
     assert.equal(await age.isChecked(), false);
     await age.check();

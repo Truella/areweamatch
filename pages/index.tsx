@@ -17,7 +17,34 @@ import { query } from "../lib/db";
 import Head from "next/head";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { questions } from "../lib/questions";
+import { Landing } from "../components/Landing";
+const handoffKey = "quiz-sign-in-draft";
+function readHandoff() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(handoffKey) || "null");
+    if (!saved) return null;
+    const d = saved.draft;
+    if (
+      saved.until > Date.now() &&
+      !d.id &&
+      Object.hasOwn(modes, d.mode) &&
+      Array.isArray(d.items) &&
+      d.items.length <= 50 &&
+      d.items.every(
+        (q: any) =>
+          typeof q.prompt === "string" &&
+          Array.isArray(q.options) &&
+          q.options.every((o: any) => typeof o === "string"),
+      )
+    )
+      return d;
+    localStorage.removeItem(handoffKey);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const auth = url && key ? createClient(url, key) : null;
@@ -91,6 +118,7 @@ export default function Home({
       return () => clearTimeout(timer);
     }
   }, [notice]);
+  const [handoff, setHandoff] = useState(false);
   const started = useRef(false);
   const go = (s: string) => {
     set(s);
@@ -196,7 +224,7 @@ export default function Home({
       lock(false);
     }
   }
-  async function dashboard() {
+  async function dashboard(resume = false) {
     const d = await call("dashboard");
     refreshFailed(false);
     store(d);
@@ -209,6 +237,15 @@ export default function Home({
     }
     if (location.pathname === "/profile/edit") return go("profile");
     if (location.pathname === "/profile") return go("account");
+    const pendingDraft = resume && readHandoff();
+    if (pendingDraft) {
+      localStorage.removeItem(handoffKey);
+      setHandoff(false);
+      edit(pendingDraft);
+      go("builder");
+      notify("Your quiz is ready to review. Save it privately or publish it.");
+      return true;
+    }
     go("dashboard");
   }
   useEffect(() => {
@@ -220,6 +257,12 @@ export default function Home({
       return;
     }
     run(async () => {
+      const pendingDraft =
+        !invite() && location.pathname === "/" && readHandoff();
+      if (pendingDraft) {
+        edit(pendingDraft);
+        setHandoff(true);
+      }
       if (!invite() && /(?:#|&)error=/.test(location.hash)) {
         history.replaceState(null, "", location.pathname);
         go("login");
@@ -243,7 +286,8 @@ export default function Home({
           ? localStorage.creator
           : (await auth?.auth.getSession())?.data.session
       )
-        return dashboard();
+        return dashboard(true);
+      if (pendingDraft) return go("builder");
       go(location.pathname.startsWith("/profile") ? "login" : "home");
     });
   }, []);
@@ -272,7 +316,10 @@ export default function Home({
     (fn: (f: FormData) => Promise<any>) =>
     (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      const f = new FormData(e.currentTarget);
+      const f = new FormData(
+        e.currentTarget,
+        (e.nativeEvent as SubmitEvent).submitter,
+      );
       run(() => fn(f));
     };
   const action = (op: string, id: string) =>
@@ -285,10 +332,23 @@ export default function Home({
     run(async () => {
       if (demo) {
         localStorage.creator ||= crypto.randomUUID();
-        return dashboard();
+        return dashboard(true);
       }
       go("login");
     });
+  function continueToSave() {
+    try {
+      localStorage.setItem(
+        handoffKey,
+        JSON.stringify({ draft, until: Date.now() + 3600000 }),
+      );
+    } catch {
+      err("Allow browser storage to keep your quiz through sign-in.");
+      return;
+    }
+    setHandoff(true);
+    start();
+  }
   const { quizzes, responses, profile } = data;
   const selectedQuiz =
     quizzes.length > 1 && quizzes.find((q: any) => q.id === selected);
@@ -395,7 +455,7 @@ export default function Home({
           property="og:description"
           content={
             preview?.description ||
-            "Take a compatibility quiz or make your own."
+            "Make a dating quiz, compare friendship styles or challenge your besties."
           }
         />
         <meta
@@ -406,7 +466,7 @@ export default function Home({
         <meta name="twitter:card" content="summary_large_image" />
         <meta
           name="description"
-          content="Make your own compatibility quiz, share one link and find out who matches."
+          content="Start a dating quiz, friendship quiz or bestie challenge from a template. Sign in to save and share."
         />
       </Head>
       <header>
@@ -415,6 +475,8 @@ export default function Home({
         </a>
         {screen === "home" ? (
           <button onClick={start}>Creator sign in</button>
+        ) : screen === "builder" && !profile ? (
+          <button onClick={continueToSave}>Sign in to save</button>
         ) : profile ? (
           <nav aria-label="Creator navigation">
             <a
@@ -482,53 +544,31 @@ export default function Home({
         )}
         <fieldset disabled={busy} aria-busy={busy}>
           {screen === "home" && (
-            <section className="hero">
-              <div>
-                <small>Compatibility quizzes · 18+</small>
-                <h1>
-                  Who’s on your
-                  <br />
-                  <em>wavelength?</em>
-                </h1>
-                <p>
-                  Find a date, meet a potential bestie or challenge friends to
-                  guess your answers. Make a quiz and share one link.
-                </p>
-                <button className="primary" onClick={start}>
-                  Create my quiz　→
-                </button>
-                <a className="classic" href="/classic.html">
-                  Try the classic two-person quiz
-                </a>
-              </div>
-              <aside>
-                <img src="/hearts.svg" alt="Two smiling hearts holding hands" />
-                <article>
-                  <small>Sample question　 01 / 10</small>
-                  <h3>What’s your ideal Friday night?</h3>
-                  {questions[0].slice(1).map((x, i) => (
-                    <button
-                      key={x}
-                      className={
-                        "option " + ((answers[0] ?? 0) === i ? "selected" : "")
-                      }
-                      onClick={() => choose([i])}
-                    >
-                      {x}
-                      <span>{(answers[0] ?? 0) === i ? "✓" : "○"}</span>
-                    </button>
-                  ))}
-                </article>
-              </aside>
-            </section>
+            <Landing
+              begin={(mode, index, choice) => {
+                const { title, items } = templates[mode][index];
+                edit({
+                  ...fresh(mode),
+                  title,
+                  items: items.map((q, i) =>
+                    i === 0 && choice !== null ? { ...q, key: choice } : q,
+                  ),
+                });
+                go("builder");
+              }}
+            />
           )}
           {screen === "login" && (
             <article>
-              <h2>Creator sign in</h2>
+              <h2>{handoff ? "Keep your quiz" : "Creator sign in"}</h2>
               <p>
-                Sign in to create quizzes and see your responses. Guests can
-                answer using just the invitation link.
+                {handoff
+                  ? "Sign up or sign in to save your quiz, share it and view responses. Finish signing in within an hour using this browser to keep your edits."
+                  : "Sign up or sign in to manage quizzes and see your responses."}
               </p>
+              {handoff && (
+                <button onClick={() => go("builder")}>← Back to editing</button>
+              )}
               {auth ? (
                 <>
                   <form
@@ -585,7 +625,9 @@ export default function Home({
               <h2>Check your inbox</h2>
               <p>
                 Open the link in your email to finish signing in. Check your
-                spam folder if it hasn’t arrived.
+                spam folder if it hasn’t arrived.{" "}
+                {handoff &&
+                  "Open the link in this browser to continue your quiz."}
               </p>
               <button onClick={() => go("login")}>
                 Use another email or resend
@@ -633,7 +675,7 @@ export default function Home({
                     location.replace("/");
                     return;
                   }
-                  await dashboard();
+                  if (await dashboard(true)) return;
                   notify(
                     "Profile saved. You’re ready to create your first quiz.",
                   );
@@ -813,7 +855,7 @@ export default function Home({
                         )}
                       </>
                     ) : (
-                      <p>Publish again to reopen the same link.</p>
+                      <p>Only you can see this quiz until you publish it.</p>
                     )}
                     {q.active && q.spec.board && (
                       <>
@@ -943,7 +985,9 @@ export default function Home({
           )}
           {screen === "builder" && (
             <form
-              onSubmit={form(async () => {
+              onSubmit={form(async (fields) => {
+                if (!profile) return continueToSave();
+                const privateSave = fields.get("intent") === "private";
                 const invalid = draft.items.findIndex(
                   (q: any) =>
                     (q.kind === "multi" && !q.key.length) ||
@@ -966,13 +1010,15 @@ export default function Home({
                       " needs a prompt, distinct answers and at least one preference.",
                   );
                 }
-                await call("save", draft);
+                await call("save", { ...draft, privateSave });
                 try {
                   await dashboard();
                   notify(
-                    draft.id
-                      ? "Quiz updated"
-                      : "Quiz published. Copy the link to invite people.",
+                    privateSave
+                      ? "Saved privately. Publish from your dashboard when you’re ready."
+                      : draft.id
+                        ? "Quiz updated"
+                        : "Quiz published. Copy the link to invite people.",
                   );
                 } catch {
                   go("dashboard");
@@ -982,6 +1028,30 @@ export default function Home({
               })}
             >
               <h2>{draft.id ? "Edit quiz" : "Make it yours"}</h2>
+              {!profile && (
+                <div className="boardSetting">
+                  Edit without an account. Sign up or sign in to save your quiz,
+                  publish a link and see responses.
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Discard this quiz and return to the templates?",
+                          )
+                        ) {
+                          localStorage.removeItem(handoffKey);
+                          setHandoff(false);
+                          go("home");
+                        }
+                      }}
+                    >
+                      Back to templates
+                    </button>
+                  </div>
+                </div>
+              )}
               {!draft.id ? (
                 <div className="modePicker" role="group" aria-label="Quiz type">
                   {(Object.keys(modes) as Mode[]).map((mode) => (
@@ -1086,7 +1156,7 @@ export default function Home({
                   numbers or hyphens. Changing a custom link releases the old
                   address.
                 </p>
-                {profile.handle ? (
+                {profile?.handle ? (
                   <label className="check">
                     <input
                       type="checkbox"
@@ -1303,9 +1373,35 @@ export default function Home({
               )}
               <div className="publish bar">
                 <b>{draft.items.length} / 50 questions</b>
-                <button disabled={!draft.items.length} className="primary">
-                  {draft.id ? "Save changes" : "Publish quiz"}
-                </button>
+                {profile ? (
+                  <>
+                    {!draft.id && (
+                      <button
+                        name="intent"
+                        value="private"
+                        disabled={!draft.items.length}
+                      >
+                        Save privately
+                      </button>
+                    )}
+                    <button
+                      name="intent"
+                      value="publish"
+                      disabled={!draft.items.length}
+                      className="primary"
+                    >
+                      {draft.id ? "Save changes" : "Publish quiz"}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={continueToSave}
+                  >
+                    Continue to save
+                  </button>
+                )}
               </div>
             </form>
           )}

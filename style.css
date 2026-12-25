@@ -678,7 +678,9 @@ footer a,
   max-width: 32ch;
   color: var(--muted);
 }
-.emptyShelf a {
+.browsePublic {
+  display: block;
+  text-align: center;
   color: var(--berry);
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -1343,4 +1345,53 @@ header nav a:hover,
 }
 .questionCard > button:last-child:not(.questionToggle) {
   margin-bottom: 18px;
+}
+.landingModes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.landingModes button {
+  margin: 0;
+  font-size: 14px;
+  padding: 10px 12px;
+}
+.hero .menuTrigger {
+  width: min(100%, 420px);
+  display: flex;
+  margin: 0 0 14px;
+}
+.startHint {
+  display: block;
+  color: var(--muted);
+  margin-top: 10px;
+  font-size: 14px;
+}
+.continueQuiz {
+  border: none;
+  padding: 8px 0;
+  color: var(--berry);
+}
+@media (max-width: 440px) {
+  .landingModes button {
+    font-size: 13px;
+    padding: 10px 8px;
+  }
+}
+.publish button[value="private"] {
+  margin: 0;
+  padding: 10px 12px;
+  color: white;
+  background: transparent;
+}
+@media (max-width: 520px) {
+  .publish:has(button[value="private"]) {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .publish:has(button[value="private"]) b {
+    width: 100%;
+    text-align: center;
+  }
+  .publish button[value="private"] { font-size: 14px; }
 }

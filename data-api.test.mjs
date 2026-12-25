@@ -126,3 +126,25 @@ test("hosted leaderboard only requests public scores for the current quiz and bo
     [],
   );
 });
+test("private saves create an inactive quiz in a single insert", async (t) => {
+  process.env.LOCAL_DEMO = "0";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.invalid";
+  process.env.SUPABASE_SECRET_KEY = "sb_secret_test";
+  const { query } = await import("./lib/db.ts");
+  const spec = { title: "Surprise", listed: true };
+  let inserted;
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const request = new Request(input, init);
+    assert.equal(request.method, "POST");
+    assert.equal(new URL(request.url).pathname, "/rest/v1/quizzes");
+    inserted = await request.json();
+    return new Response(null, { status: 201 });
+  });
+  await query("draft", { uid: "creator", id: "test", spec });
+  assert.deepEqual(inserted, {
+    id: "test",
+    owner_id: "creator",
+    spec,
+    active: false,
+  });
+});

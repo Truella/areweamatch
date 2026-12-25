@@ -284,7 +284,12 @@ export default async function handler(
     } else if (op === "save") {
       const spec = validate(b);
       if (b.id) check(await db("edit", { uid, id: id(b.id), spec }), 403);
-      else await db("create", { uid, id: randomUUID(), spec });
+      else
+        await db(b.privateSave === true ? "draft" : "create", {
+          uid,
+          id: randomUUID(),
+          spec,
+        });
     } else if (op === "removeResponse" || op === "toggle" || op === "delete")
       await db(op, { uid, id: id(b.id) });
     else throw 400;

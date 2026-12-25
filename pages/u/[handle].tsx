@@ -85,11 +85,13 @@ export default function Public({ profile: p, handle }: any) {
               <p>
                 Have a quiz link from {p.name}? You can still open it directly.
               </p>
-              <a href="/">Create your own quiz →</a>
             </section>
           )}
         </div>
       </article>
+      <a className="browsePublic" href="/">
+        Explore dating, friendship and bestie templates →
+      </a>
     </main>
   );
 }

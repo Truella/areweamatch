@@ -28,7 +28,7 @@ async function api(op, body = {}, status = 200, token = "") {
       }),
     );
     await c.goto(root);
-    await c.getByText(/Create my quiz/).click();
+    await c.getByText(/Creator sign in/).click();
     await c.locator("[name=name]").fill("Sam");
     await c.locator("[type=checkbox]").check();
     await c.getByText("Save profile").click();

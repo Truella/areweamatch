@@ -8,6 +8,7 @@ type Action =
   | "dashboard"
   | "profile"
   | "create"
+  | "draft"
   | "edit"
   | "toggle"
   | "delete"
@@ -45,19 +46,24 @@ async function local(): Promise<Query> {
   for (const file of ["001_social", "003_data_api", "004_sharing"])
     await db.exec(readFileSync("supabase/migrations/" + file + ".sql", "utf8"));
   return async (action, payload) =>
-    action === "leaders"
-      ? (
-          await db.query(
-            "select nickname,score from public.responses where quiz=$1 and answers->>'board'=$2 order by score desc, created asc limit 10",
-            [payload.id, payload.board],
-          )
-        ).rows
-      : (
-          await db.query<{ result: unknown }>(
-            `select public.${rpc(action)}($1,$2::jsonb) as result`,
-            [action, JSON.stringify(payload)],
-          )
-        ).rows[0].result;
+    action === "draft"
+      ? db.query(
+          "insert into public.quizzes(id,owner_id,spec,active) values($1,$2,$3::jsonb,false)",
+          [payload.id, payload.uid, JSON.stringify(payload.spec)],
+        )
+      : action === "leaders"
+        ? (
+            await db.query(
+              "select nickname,score from public.responses where quiz=$1 and answers->>'board'=$2 order by score desc, created asc limit 10",
+              [payload.id, payload.board],
+            )
+          ).rows
+        : (
+            await db.query<{ result: unknown }>(
+              `select public.${rpc(action)}($1,$2::jsonb) as result`,
+              [action, JSON.stringify(payload)],
+            )
+          ).rows[0].result;
 }
 const cache = globalThis as typeof globalThis & { quizLocal?: Promise<Query> };
 export function required(name: string) {
@@ -72,6 +78,16 @@ export const query: Query = async (action, payload) => {
   if (demo) return (await (cache.quizLocal ??= local()))(action, payload);
   // This client must never receive the guest or creator session.
   const admin = serviceClient();
+  if (action === "draft") {
+    const { error } = await admin.from("quizzes").insert({
+      id: payload.id,
+      owner_id: payload.uid,
+      spec: payload.spec,
+      active: false,
+    });
+    if (error) throw error;
+    return;
+  }
   if (action === "leaders") {
     const { data, error } = await admin
       .from("responses")

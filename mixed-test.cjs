@@ -11,7 +11,7 @@ const root = "http://127.0.0.1:3010";
     const handle = "test-" + crypto.randomUUID().slice(0, 8);
     const click = (text) => p.getByText(text, { exact: true }).click();
     await p.goto(root);
-    await p.getByText(/Create my quiz/).click();
+    await p.getByText(/Creator sign in/).click();
     await p.locator("[name=name]").fill("Test creator");
     await p.locator("[name=handle]").fill(handle);
     await p.locator("[type=checkbox]").last().check();

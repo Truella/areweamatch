@@ -4,7 +4,7 @@ Create a compatibility quiz, share one link with multiple people, and see who ma
 
 The creator app is for adults 18 and older. Participants confirm their own age. Scores describe how often answers agree and are intended for fun.
 
-## Choose a mode in New quiz
+## Choose a mode on the home page or in New quiz
 
 - **Dating** compares preferences across dates, communication, shared living and future plans. Existing quizzes stay in this mode.
 - **Friendship** compares social habits, communication and hangout preferences. Both compatibility modes award partial credit.
@@ -13,6 +13,8 @@ The creator app is for adults 18 and older. Participants confirm their own age. 
 Bestie creators can enable a top 10 leaderboard. Only respondents who opt in can appear. Anyone with the invitation link can access the ranked nicknames and percentages. Ties share rank, with earlier submissions filling the ten available places first. Saving changes starts a new board. Old scores remain in the private dashboard. Withdrawing removes a response from rankings.
 
 ## How it works
+
+Start from a template and edit without signing in. To keep your work, continue to sign-in in the same browser within an hour. Once signed in, **Save privately** stores a complete quiz as paused. **Publish quiz** makes the link live.
 
 1. **Create a profile.** Choose a display name, bio, and avatar. Use **My profile** (`/profile`) to review your details and **Edit profile** (`/profile/edit`) to change them. Saving a profile requires an 18+ declaration, so the editor restores it for existing profiles. Guest age confirmation lasts for the quiz in the current browser tab. Answer and contact sharing require separate consent. Guests see these when they open your quiz.
 2. **Build a quiz.** Browse 24 templates across three modes. Preview a set and use it or append only new prompts. Each mode also has a bank of 40 individual questions. You can edit any question or write your own. Each quiz can have 1–50 questions using any combination of single choice, checkboxes and 1–5 scales. Pick your preferred answer(s) and give each question a weight of 1, 2, or 3.
@@ -66,6 +68,7 @@ Run the browser tests in another terminal with the demo running on port 3010. Bo
 | Command | What it checks |
 | --- | --- |
 | `node --test data-api.test.mjs` | Function permissions, stale revisions and mocked Supabase requests (no server needed) |
+| `node landing-test.cjs` | Guest template selection, sign-in recovery, private saving and publishing |
 | `node profile-test.cjs` | Profile navigation, age checks, edits, cancellation and guest consent |
 | `node friendship-test.cjs` | Mode selection, exact guesses, ranking and withdrawal |
 | `node mixed-test.cjs` | Mixed scoring, sharing, result download and duplicate checks |

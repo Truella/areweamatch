@@ -34,6 +34,13 @@ export default function Privacy() {
         </p>
         <h3>Storage and removal</h3>
         <p>
+          When you start sign-in from the quiz editor, this browser keeps a copy
+          of your questions and answers for sign-in. The app removes it when you
+          resume after sign-in or discard it. Unclaimed copies expire after an
+          hour and are cleared the next time you open the home page. Avoid
+          shared browsers for private quizzes.
+        </p>
+        <p>
           Vercel hosts the app. Supabase stores accounts, quizzes, responses,
           reports and uploaded photos. Resend processes email addresses for
           enabled match alerts. Your browser stores sign-in data, submission
